@@ -4,13 +4,29 @@ DevForge is a browser-based learning platform for coding interview practice, SQL
 
 [Open the live app](https://devforge-roan.vercel.app/) · [Deployment instructions](DEPLOYMENT.md)
 
-[![CI and deployment](https://github.com/Madhupal841998/DevForge/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Madhupal841998/DevForge/actions/workflows/ci.yml)
-
 ## Screenshots
+
+### Dashboard
 
 | Desktop | Mobile |
 | --- | --- |
 | <img src="screenshots/dashboard-desktop.png" alt="DevForge dashboard on desktop" width="720"> | <img src="screenshots/dashboard-mobile.png" alt="DevForge dashboard on a mobile viewport" width="240"> |
+
+### Coding
+
+| Challenge list | Challenge details | Code editor |
+| --- | --- | --- |
+| <img src="screenshots/coding-challenges.png" alt="Coding challenge list with difficulty labels" width="280"> | <img src="screenshots/coding-challenge.png" alt="Two Sum challenge description and examples" width="280"> | <img src="screenshots/coding-editor.png" alt="JavaScript editor and test controls" width="280"> |
+
+### MySQL practice
+
+<img src="screenshots/mysql-playground.png" alt="SQL playground with sample tables, query editor, and local-data notice" width="520">
+
+### System design
+
+| High-level design | Low-level design |
+| --- | --- |
+| <img src="screenshots/hld-topic.png" alt="HLD topic with the system-design interview framework" width="360"> | <img src="screenshots/lld-topic.png" alt="LLD topic with an OOP class diagram and interactive example" width="360"> |
 
 ## Learning paths
 
@@ -52,31 +68,41 @@ npm run preview
 
 `npm run preview` serves the production build locally after `npm run build`.
 
-## GitHub Actions and Vercel
+## Docker setup and deployment
 
-The workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs tests and a production build on pull requests and pushes to `master`. A successful push to `master` can deploy to the existing Vercel project.
+Docker Compose builds the production app and serves it with Nginx on port `8080`. You do not need Node.js installed on the host when using this method.
 
-To let GitHub Actions deploy, add these repository secrets under **Settings → Secrets and variables → Actions**:
+Requirements: Docker Engine and the Docker Compose v2 plugin.
 
-- `VERCEL_TOKEN`
-- `VERCEL_ORG_ID`
-- `VERCEL_PROJECT_ID`
+```bash
+docker compose up --build -d
+```
 
-Until all three secrets are configured, verification still runs and the deployment steps are skipped. The app is already live at [devforge-roan.vercel.app](https://devforge-roan.vercel.app/). If the Vercel project is also set to deploy automatically from Git, disable that integration only when switching to GitHub Actions deployment to avoid duplicate deployments. See [DEPLOYMENT.md](DEPLOYMENT.md) for details.
+Open [http://localhost:8080](http://localhost:8080). To stop the container:
+
+```bash
+docker compose down
+```
+
+To run it on another Docker host, copy or clone the project there and run the same Compose command. The container serves the built static site; it does not require an API server or environment secrets. The existing Vercel deployment remains available at [devforge-roan.vercel.app](https://devforge-roan.vercel.app/); Docker is for local use or Docker-capable hosts, not a Docker runtime on Vercel.
 
 ## Project structure
 
 ```text
 .
-├── .github/workflows/ci.yml  # Tests, build, and optional Vercel deployment
-├── screenshots/              # README desktop and mobile screenshots
+├── .github/workflows/ci.yml  # Tests, container smoke test, and optional Vercel deployment
+├── .dockerignore              # Keeps non-build files out of the image context
+├── Dockerfile                # Multi-stage production container build
+├── compose.yaml              # Local and self-hosted Docker deployment
+├── nginx.conf                # Static hosting and SPA fallback
+├── screenshots/              # Dashboard and learning-module screenshots
 ├── src/
 │   ├── components/           # Shared React UI components
 │   ├── data/                 # Learning content
 │   ├── modules/              # Coding, MySQL, HLD, and LLD experiences
 │   └── utils/                # SQL execution and browser-storage helpers
 ├── tests/                    # Automated tests
-├── DEPLOYMENT.md             # Vercel and GitHub Actions setup
+├── DEPLOYMENT.md             # Docker, Vercel, and CI/CD setup
 └── devforge_design_system.md  # Design-system color reference
 ```
 
