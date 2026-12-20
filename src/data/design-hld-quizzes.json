@@ -1,0 +1,167 @@
+{
+  "web": [
+    "What does DNS do?|Turns a name into an IP address|Stores user data|Runs website code|0|DNS is the phone book of the internet.",
+    "Which part keeps data safe for a long time?|Browser|Database|DNS|1|The database stores data permanently."
+  ],
+  "est": [
+    "A site has 10 million requests per day. About how many per second on average?|About 115|About 10|About 10,000|0|10,000,000 divided by 86,400 is about 115.",
+    "Why plan for peak traffic and not only the average?|Traffic comes in bursts, often 2 to 3 times higher|The average is always wrong|Peak is cheaper|0|The system must survive the busiest moment."
+  ],
+  "scale": [
+    "Which one is horizontal scaling?|Adding more machines|Buying a bigger machine|Deleting data|0|Horizontal means more machines side by side.",
+    "Why is one big machine risky?|If it crashes, everything stops|It is always slow|It cannot run code|0|It is a single point of failure."
+  ],
+  "lb": [
+    "What does a load balancer do?|Spreads requests across servers|Stores data|Encrypts passwords|0|It picks a healthy server for each request.",
+    "A server crashes. What should the load balancer do?|Stop sending traffic to it|Send more traffic to it|Shut everything down|0|Health checks find dead servers and skip them."
+  ],
+  "cache": [
+    "What is a cache HIT?|Data found in the cache|Data missing, so the database is used|The server crashed|0|A hit is fast because the database is not touched.",
+    "What happens when the cache is full?|An old item is removed (for example LRU)|The app stops|The database is deleted|0|An eviction policy removes the least useful item."
+  ],
+  "cdn": [
+    "A CDN is mainly used to...|Serve files from a place close to the user|Store passwords|Run SQL queries|0|Closer servers mean less delay.",
+    "First request goes to the origin. The next request from the same city...|Comes from the CDN edge|Goes to the origin again|Fails|0|The edge saved a copy after the first request."
+  ],
+  "db": [
+    "Replicas are mainly used to...|Share read traffic and keep copies|Make writes faster|Delete old data|0|Reads go to replicas, writes go to the primary.",
+    "Range sharding sends all new users to one shard. This is called...|A hot shard|Replication|A cache hit|0|Hash sharding spreads new users more evenly."
+  ],
+  "sn": [
+    "Money transfers between accounts need strong rules. Which fits best?|SQL database|Cache only|CDN|0|SQL gives ACID: the whole transfer happens, or none of it.",
+    "Which is best for a super fast shopping cart or session lookup?|Key-value store like Redis|Graph database|Spreadsheet|0|Lookup by key in memory is the fastest kind of read."
+  ],
+  "queue": [
+    "Why use a queue for sending emails?|The user does not wait, workers do it in the background|Emails get bigger|It removes the database|0|The queue absorbs bursts and lets workers catch up.",
+    "The queue keeps growing. What can you do?|Add more workers|Delete the queue|Restart the user|0|More workers empty the queue faster."
+  ],
+  "cap": [
+    "During a network partition, a CP system will...|Refuse some requests to stay correct|Return old data|Delete data|0|CP keeps consistency and gives up availability.",
+    "A likes counter can be slightly old. Which choice fits?|AP|CP|Neither|0|AP stays available, and data catches up later."
+  ],
+  "ch": [
+    "Why use consistent hashing?|Only a few keys move when servers change|It makes data smaller|It removes the need for servers|0|Moving fewer keys means fewer cache misses.",
+    "What is a virtual node?|One server placed at many spots on the ring|A fake database|A cache copy|0|It spreads the load more evenly."
+  ],
+  "gw": [
+    "401 Unauthorized means...|The user is not logged in|Too many requests|The server crashed|0|401 is about identity.",
+    "429 Too Many Requests means...|The rate limit was hit|The page is missing|The server is down|0|The gateway is protecting the system."
+  ],
+  "ms": [
+    "A small team is building a new app. What is usually best to start with?|A monolith|50 microservices|No servers|0|Start simple. Split later when you need to.",
+    "One part of the app needs 10x more machines than the rest. Which design helps?|Microservices|Monolith|Neither|0|You can scale only that service."
+  ],
+  "url": [
+    "How is the short code usually made?|Convert a unique number to base62|Hash the user name|Use only the date|0|Base62 uses 0-9, a-z, A-Z for short codes.",
+    "Which HTTP status redirects a short link?|301 or 302|404|500|0|The server redirects to the long URL."
+  ],
+  "feed": [
+    "Why copy a tweet into follower timelines when it is posted?|Reading the feed becomes very fast|Writing becomes cheaper|It saves disk|0|Reads are much more common, so the work moves to the write side.",
+    "Why is fan-out on write a problem for celebrities?|Millions of timelines must be updated|They have no followers|Tweets are too short|0|So celebrities use fan-out on read (the hybrid way)."
+  ],
+  "wa": [
+    "Why store the message before delivering it?|So it is not lost if the receiver is offline or a server crashes|To make it slower|To use more disk|0|Store first, deliver after.",
+    "What does a WebSocket give a chat app?|A long open connection so the server can push messages|A bigger database|A CDN|0|Normal web requests only go from client to server."
+  ],
+  "ride": [
+    "Why not check every driver in the city for each request?|It is too slow when there are millions of drivers|Drivers hide their location|It costs less|0|Splitting the map into squares limits the search.",
+    "Where do live driver locations usually live?|In a fast in-memory store with a geo index|In a PDF file|In the rider app|0|Locations change every few seconds, so they need fast reads and writes."
+  ],
+  "yt": [
+    "Why convert a video into many qualities?|Phones and internet speeds are different|To make files bigger|To hide the video|0|The player picks the best one for each viewer.",
+    "What is adaptive streaming?|The player changes quality when internet speed changes|The server shuts down|The video is deleted|0|The video keeps playing instead of buffering."
+  ],
+  "dx": [
+    "Why split a file into chunks?|Only changed chunks need uploading|Files become smaller on disk|It hides the file|0|Less data is sent when a small part changes.",
+    "What is dedupe?|Storing the same chunk only once|Deleting old files|Making chunks bigger|0|Two files with the same chunk share one stored copy."
+  ],
+  "ta": [
+    "What does each trie node store for autocomplete?|Its top suggestions|The whole database|User passwords|0|So no scanning is needed.",
+    "How are the popular lists usually built?|Offline from search logs, refreshed every few hours|By hand|At every keystroke|0|It keeps typing fast."
+  ],
+  "rl": [
+    "Why use a shared counter for a distributed rate limiter?|So all gateways count the same user together|To make logs bigger|To avoid servers|0|Local counters let a user go over the limit.",
+    "Why use an atomic increment?|Two gateways cannot race and miscount|It deletes keys|It looks nicer|0|Each update is one indivisible step."
+  ],
+  "pay": [
+    "What does an idempotency key do?|Makes a retry safe, with no double charge|Encrypts the card|Speeds up the bank|0|The server returns the saved result for the same key.",
+    "A payment request timed out. What should the app do?|Retry with the same idempotency key|Retry with a new key|Give up|0|The same key means the retry is recognised."
+  ],
+  "cw": [
+    "Why keep a seen-set in a crawler?|To avoid loops and repeated work|To make pages bigger|To hide links|0|Pages link back to each other, so without it the crawler never ends.",
+    "What is crawler politeness?|Waiting between requests to the same website|Crawling faster|Ignoring robots.txt|0|It protects small websites from overload."
+  ],
+  "nt": [
+    "Why put an OTP ahead of promotions in the queue?|The user is waiting right now|Promos are bigger|OTP is cheaper|0|Time-critical messages need priority.",
+    "How do you avoid sending the same notification twice?|An idempotency key with a saved result|Send it faster|Ask the user|0|Retries are normal, so duplicates must be detected."
+  ],
+  "lbd": [
+    "Which structure keeps scores sorted and ranks fast?|Redis sorted set|A plain text file|A CDN|0|Updates and rank queries take O(log N).",
+    "Why not sort the whole table on every request?|Too slow with millions of players|It is illegal|It uses no memory|0|A sorted set keeps the order all the time."
+  ],
+  "tk": [
+    "What does a waiting room do?|Lets users in at a rate the system can handle|Makes the database bigger|Deletes users|0|It protects the booking path from a flood.",
+    "Why hold a seat with a TTL?|It frees the seat if the user does not pay in time|It makes seats cheaper|It hides seats|0|Held seats should not be blocked forever."
+  ],
+  "vc": [
+    "In a 10 person call, how many streams does each person upload with peer to peer?|9|1|10 million|0|They send to each of the 9 others.",
+    "What does an SFU do?|Receives one stream per person and forwards it to others|Stores video forever|Edits video|0|It saves upload bandwidth."
+  ],
+  "ig": [
+    "Why make several sizes of each photo?|Phones need small images, not 4 MB originals|To use more disk|To hide the photo|0|Smaller files load faster and use less bandwidth.",
+    "Where should image files be served from?|A CDN close to the user|The database|The user phone|0|CDN edges are near viewers, so images load fast."
+  ],
+  "gd": [
+    "Two people edit at the same time. What problem can happen?|Edits land at the wrong position and the documents differ|The internet becomes faster|Fonts change|0|Positions change when other edits happen first.",
+    "What does Operational Transform do?|Adjusts concurrent edits so everyone ends up with the same text|Compresses the file|Encrypts the document|0|It transforms positions based on what happened before."
+  ],
+  "ab": [
+    "Why use a separate search index instead of the booking database?|It filters and ranks millions of listings in milliseconds|It stores payments|It is cheaper to buy|0|Search needs special structures like inverted and geo indexes.",
+    "Why re-check availability at booking time?|The search index can be slightly old|Guests forget|Prices change colour|0|The index is eventually consistent, so the booking database is the truth."
+  ],
+  "sm": [
+    "When does a buy order match a sell order?|When the buy price is at least the sell price|When both are the same colour|Never|0|Buyers willing to pay at least the ask will trade.",
+    "Why write every order to a log?|To rebuild the order book after a crash|To slow it down|To hide trades|0|The log is the source of truth for recovery."
+  ],
+  "ma": [
+    "How is a road map stored for routing?|As a graph of junctions and roads|As one big picture|As a list of names|0|Shortest-path algorithms work on graphs.",
+    "Where does live traffic data come from?|Speeds reported by many phones|A weather report|The user typing|0|A stream job turns the reports into current road speeds."
+  ],
+  "pb": [
+    "Where should the paste text be stored?|In object storage, with key and expiry in a database|Only in the cache|Inside the short link|0|Large text fits object storage, and the database stays small.",
+    "How do expired pastes get removed?|Check on read plus a background cleanup job|Never|By the user|0|Lazy delete handles reads, and the cleanup frees space."
+  ],
+  "sp": [
+    "What is a buffer in streaming?|Audio downloaded ahead of the playing point|A song name|A payment method|0|It hides short network slowdowns.",
+    "How does offline mode work?|Chunks are downloaded and stored on the phone|The server plays the song|The CDN calls you|0|Playback then needs no network."
+  ],
+  "wl": [
+    "Why must debit and credit be in one transaction?|So money is never lost halfway|To make it slower|To hide users|0|Either both rows are saved or neither.",
+    "Why keep ledger rows and not only a balance number?|You can audit and rebuild every balance|It saves disk|It looks nicer|0|The ledger is the history and the truth."
+  ],
+  "ad": [
+    "Why write window totals and not every click to the database?|Far fewer writes|Clicks are secret|Windows are bigger|0|Counting in memory first removes the write storm.",
+    "How do you avoid counting a repeated click twice?|A unique click id for dedupe|Count faster|Ask the user|0|The same id is counted only once."
+  ],
+  "id": [
+    "What are the parts of a Snowflake style id?|Time, machine id and sequence|Name and age|Colour and size|0|Together they are unique and sortable.",
+    "Why is one central counter a problem at large scale?|It becomes a bottleneck and a single point of failure|It is too fast|It uses no memory|0|Generators work on their own, without asking a central server."
+  ],
+  "kv": [
+    "If N = 3, W = 2 and R = 2, does a read always see the latest write?|Yes, because R + W is more than N|No, never|Only on Monday|0|The read set and the write set always share at least one node.",
+    "What does hinted handoff do?|Another node holds a write for a node that is down|Deletes old data|Compresses keys|0|The write is passed on when the node comes back."
+  ],
+  "nf": [
+    "Why group 50 likes into one notification?|Fewer rows and less noise for the user|It makes likes bigger|Likes are secret|0|One line with a count is cheaper to store and easier to read.",
+    "Where is the unread badge count usually kept?|In a fast store like Redis|On the user phone only|In a PDF|0|It changes often and must be read in a blink."
+  ],
+  "cd": [
+    "What is an origin shield?|A cache layer that protects the origin from many misses|A firewall for users|A password|0|Many edges ask the shield, and the shield asks the origin once.",
+    "You updated a file but users still see the old one. What helps?|Purge the CDN or use a new file name|Wait forever|Restart the phone|0|Caches keep copies until the TTL ends or you purge."
+  ],
+  "hmistakes": [
+    "You get a design question. What should you do first?|Ask questions about requirements and scale|Draw the database|Pick the technology|0|Questions stop you from solving the wrong problem.",
+    "You have one database and it crashes. What is this problem called?|A single point of failure|A cache hit|Sharding|0|Replicas and backups remove it.",
+    "Sending emails takes 5 seconds. Where should it happen?|In a background worker through a queue|Inside the web request|On the user phone|0|The user should not wait for slow work."
+  ]
+}

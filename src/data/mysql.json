@@ -1,0 +1,2508 @@
+{
+  "C": [
+    {
+      "s": "learn",
+      "t": "1. What is a database?",
+      "b": "<span class=part>Part 1: Basics</span><br>A database is an organized store of data, like a very smart filing cabinet. A <b>DBMS</b> (MySQL) is the software that manages it. <b>SQL</b> is the language you use to talk to it. MySQL is a <b>relational</b> database: data lives in tables that can be linked. Typical flow: app sends SQL, MySQL finds or changes the data, and sends rows back. <button class=\"b try\" data-q=\"SELECT * FROM departments\">Look at a table</button>"
+    },
+    {
+      "s": "learn",
+      "t": "2. Relational basics",
+      "b": "A database is like an Excel file with many sheets. A <b>table</b> is a sheet, a <b>row</b> is one record, a <b>column</b> is one field. A <b>primary key</b> uniquely names a row (like an Aadhaar number). A <b>foreign key</b> points to a primary key in another table (like <code>dept_id</code> pointing to <code>departments.id</code>).<button class=\"b try\" data-q=\"SELECT * FROM employees\">Try it</button>"
+    },
+    {
+      "s": "learn",
+      "t": "3. Installing and connecting to MySQL",
+      "b": "Install MySQL Community Server (plus Workbench for a visual tool), or run it in Docker: <code>docker run -e MYSQL_ROOT_PASSWORD=pass -p 3306:3306 mysql:8</code>. Connect: <code>mysql -u root -p</code>.<pre>SHOW DATABASES;\nCREATE DATABASE shop;\nUSE shop;\nSHOW TABLES;\nDESCRIBE employees;</pre>Never use the root user inside an application."
+    },
+    {
+      "s": "learn",
+      "t": "4. Command families",
+      "b": "<b>DDL</b> changes structure (CREATE, ALTER, DROP). <b>DML</b> changes data (INSERT, UPDATE, DELETE). <b>DQL</b> reads data (SELECT). <b>DCL</b> controls access (GRANT, REVOKE). <b>TCL</b> controls transactions (COMMIT, ROLLBACK, SAVEPOINT).<br><span class=mu>Practice engine runs DQL, DML and basic DDL (CREATE, ALTER, DROP).</span> <button class=\"b try\" data-q=\"SELECT * FROM departments\">DQL: read</button> <button class=\"b try\" data-q=\"UPDATE departments SET name = 'Product' WHERE id = 4; SELECT * FROM departments\">DML: change</button> <button class=\"b try\" data-q=\"CREATE TABLE notes (id INT, text VARCHAR(50)); INSERT INTO notes VALUES (1,'hello'); SELECT * FROM notes\">DDL: structure</button>"
+    },
+    {
+      "s": "learn",
+      "t": "5. Data types",
+      "b": "Pick the smallest type that fits.<br><b>Numbers:</b> INT, BIGINT, DECIMAL(10,2) (money), FLOAT/DOUBLE (approximate).<br><b>Text:</b> CHAR(n) fixed, VARCHAR(n) variable, TEXT for long text.<br><b>Date/time:</b> DATE, DATETIME, TIMESTAMP.<br><b>Other:</b> BOOLEAN (really TINYINT(1)), ENUM, JSON.<br>Rule: money is DECIMAL, never FLOAT."
+    },
+    {
+      "s": "learn",
+      "t": "6. Character sets and collations",
+      "b": "A <b>character set</b> is how text is stored (use <code>utf8mb4</code>). A <b>collation</b> is how text is compared and sorted: <code>utf8mb4_0900_ai_ci</code> (default in 8.0) ignores case and accents; <code>_bin</code> is exact. Mismatched collations in a JOIN cause errors or slow queries. An index key is limited to 3072 bytes, so with 4-byte characters a full-length VARCHAR(1000) cannot be indexed without a prefix. Set charset on the database, tables and the connection."
+    },
+    {
+      "s": "learn",
+      "t": "7. JSON in MySQL",
+      "b": "<pre>CREATE TABLE events (id INT PRIMARY KEY, data JSON);\nSELECT data-&gt;&gt;'$.user.name' FROM events WHERE data-&gt;'$.type' = 'click';\nUPDATE events SET data = JSON_SET(data, '$.seen', true);</pre><code>-&gt;</code> returns JSON, <code>-&gt;&gt;</code> returns text. Also <code>JSON_EXTRACT, JSON_ARRAYAGG, JSON_TABLE</code>. Index a JSON field through a generated column or a multi-valued index. Use JSON for flexible, rarely filtered data; use real columns for anything you filter, join or sort on."
+    },
+    {
+      "s": "learn",
+      "t": "8. Generated columns",
+      "b": "A column computed from others.<pre>ALTER TABLE order_items ADD total DECIMAL(10,2)\n  GENERATED ALWAYS AS (qty * unit_price) STORED;\nALTER TABLE users ADD email_lc VARCHAR(100)\n  GENERATED ALWAYS AS (LOWER(email)) VIRTUAL, ADD INDEX(email_lc);</pre><b>VIRTUAL</b> is computed on read (no space). <b>STORED</b> is saved on write. Great for indexing an expression or a JSON field."
+    },
+    {
+      "s": "learn",
+      "t": "9. Create your own tables",
+      "b": "Use <code>CREATE TABLE</code> (structure), then <code>INSERT</code> (rows). Also: <code>ALTER TABLE t ADD COLUMN c INT</code>, <code>ALTER TABLE t DROP COLUMN c</code>, <code>TRUNCATE TABLE t</code> (remove all rows), <code>DROP TABLE t</code> (remove the table). Types like INT or VARCHAR(50) are read but not enforced in this practice engine. <button class=\"b try\" data-q=\"CREATE TABLE students (id INT PRIMARY KEY, name VARCHAR(50), marks INT); INSERT INTO students VALUES (1,'Ravi',80),(2,'Mina',92),(3,'Joe',67); SELECT * FROM students ORDER BY marks DESC\">Create and query</button><br><span class=mu>In the Playground you can also switch the dataset (HR, Shop, School, Bank). Tables you create vanish on Reset or when you switch dataset.</span>"
+    },
+    {
+      "s": "learn",
+      "t": "10. INSERT: adding rows",
+      "b": "<pre>INSERT INTO t (a, b) VALUES (1, 'x');\nINSERT INTO t (a, b) VALUES (2,'y'),(3,'z');\nINSERT INTO t2 SELECT a, b FROM t;</pre>List the columns you fill. Many rows in one statement is faster. Columns you skip get their DEFAULT or NULL. <button class=\"b try\" data-q=\"INSERT INTO employees (id, name, dept_id, salary, city) VALUES (9, 'Neha', 1, 90000, 'Mumbai'); SELECT * FROM employees WHERE id = 9\">Insert and check</button>"
+    },
+    {
+      "s": "learn",
+      "t": "11. SELECT basics",
+      "b": "<span class=part>Part 2: Reading data</span><br><code>SELECT</code> picks columns, <code>FROM</code> picks the table. <code>*</code> means all columns. <code>AS</code> gives a column a nicer name. <code>DISTINCT</code> removes duplicate rows. You can calculate: <code>salary * 12</code>.<button class=\"b try\" data-q=\"SELECT name, salary * 12 AS yearly FROM employees\">Calculated column</button> <button class=\"b try\" data-q=\"SELECT DISTINCT city FROM employees\">DISTINCT</button>"
+    },
+    {
+      "s": "learn",
+      "t": "12. SQL syntax rules and comments",
+      "b": "Keywords are not case sensitive; table names are case sensitive on Linux. End statements with <code>;</code>. Text uses single quotes. Wrap names that clash with keywords in backticks: <code>`order`</code>. Comments: <code>-- text</code> (needs a space after the dashes), <code># text</code>, <code>/* block */</code>. Use snake_case names and avoid reserved words. <button class=\"b try\" data-q=\"SELECT name -- this part is ignored\nFROM employees /* so is this */ LIMIT 3\">Comments are ignored</button>"
+    },
+    {
+      "s": "learn",
+      "t": "13. Aliases",
+      "b": "<code>salary AS pay</code> renames a column, <code>employees e</code> renames a table (<code>AS</code> is optional). Aliases make long queries short and are required for self joins and derived tables. An alias cannot be used in WHERE (it runs before SELECT) but can be used in GROUP BY, HAVING and ORDER BY in MySQL.<button class=\"b try\" data-q=\"SELECT e.name AS who, e.salary AS pay FROM employees e ORDER BY pay DESC\">Try</button>"
+    },
+    {
+      "s": "learn",
+      "t": "14. WHERE filters",
+      "b": "<code>WHERE</code> keeps only rows where the condition is true. Comparisons: <code>= &lt;&gt; &lt; &gt; &lt;= &gt;=</code>. Text goes in single quotes. Analogy: a sieve over the table.<button class=\"b try\" data-q=\"SELECT name, salary FROM employees WHERE salary >= 80000\">Try</button> <button class=\"b try\" data-q=\"SELECT name FROM employees WHERE city = 'Pune'\">Text filter</button>"
+    },
+    {
+      "s": "learn",
+      "t": "15. Operators: AND, OR, IN, BETWEEN, LIKE",
+      "b": "<code>AND</code> both true, <code>OR</code> either true (AND runs first, use parentheses). <code>IN ('a','b')</code> matches a list. <code>BETWEEN 10 AND 20</code> is inclusive. <code>LIKE</code>: % = any text, _ = one character.<button class=\"b try\" data-q=\"SELECT name FROM employees WHERE (city = 'Pune' OR city = 'Delhi') AND salary > 60000\">AND / OR</button> <button class=\"b try\" data-q=\"SELECT name FROM employees WHERE name LIKE '%a%'\">LIKE</button>"
+    },
+    {
+      "s": "learn",
+      "t": "16. ORDER BY and LIMIT",
+      "b": "<code>ORDER BY col [ASC|DESC]</code> sorts (ASC is default); you can sort by many columns. <code>LIMIT n</code> returns only n rows, <code>OFFSET</code> skips rows (paging). Without ORDER BY the row order is not guaranteed.<button class=\"b try\" data-q=\"SELECT name, salary FROM employees ORDER BY salary DESC LIMIT 3\">Top 3</button>"
+    },
+    {
+      "s": "learn",
+      "t": "17. NULL: the missing value",
+      "b": "NULL means unknown, not zero and not empty text. <code>NULL = NULL</code> is not true, so use <code>IS NULL</code> / <code>IS NOT NULL</code>. Any math with NULL gives NULL. <code>COALESCE(x, 0)</code> gives a default. COUNT(col) ignores NULLs.<button class=\"b try\" data-q=\"SELECT name FROM employees WHERE dept_id IS NULL\">Find NULLs</button>"
+    },
+    {
+      "s": "learn",
+      "t": "18. CASE expressions",
+      "b": "If-else inside SQL.<pre>SELECT name,\n  CASE WHEN salary &gt;= 90000 THEN 'High'\n       WHEN salary &gt;= 65000 THEN 'Mid'\n       ELSE 'Low' END AS band\nFROM employees;</pre>Use CASE inside aggregates for conditional counts: <code>SUM(CASE WHEN status='paid' THEN amount ELSE 0 END)</code>. Also in ORDER BY and UPDATE. Shortcut: <code>IF(cond, a, b)</code>. <button class=\"b try\" data-q=\"SELECT name, CASE WHEN salary >= 90000 THEN 'High' WHEN salary >= 65000 THEN 'Mid' ELSE 'Low' END AS band FROM employees\">Salary band</button> <button class=\"b try\" data-q=\"SELECT COUNT(*) AS total, SUM(CASE WHEN city = 'Mumbai' THEN 1 ELSE 0 END) AS in_mumbai FROM employees\">Conditional count</button>"
+    },
+    {
+      "s": "learn",
+      "t": "19. UPDATE and DELETE",
+      "b": "<pre>UPDATE employees SET salary = salary + 5000 WHERE dept_id = 1;\nDELETE FROM employees WHERE id = 9;</pre><b>Always write WHERE</b>, or every row changes. Safe habit: run the same WHERE as a SELECT first. In real MySQL wrap risky changes in a transaction so you can ROLLBACK.<button class=\"b try\" data-q=\"UPDATE employees SET salary = salary + 5000 WHERE dept_id = 1; SELECT name, salary FROM employees WHERE dept_id = 1\">Update and check</button>"
+    },
+    {
+      "s": "learn",
+      "t": "20. Functions: text, number, date",
+      "b": "<b>Text:</b> UPPER, LOWER, LENGTH, CONCAT(a,b), SUBSTRING, TRIM, REPLACE.<br><b>Number:</b> ROUND(x,2), FLOOR, CEIL, ABS, MOD.<br><b>Date:</b> NOW(), CURDATE(), YEAR(d), DATEDIFF(a,b), DATE_ADD(d, INTERVAL 7 DAY), DATE_FORMAT(d,'%d-%m-%Y').<br><b>Logic:</b> IFNULL, COALESCE, IF(cond,a,b), CASE WHEN ... THEN ... ELSE ... END.<pre>SELECT name, CONCAT(UPPER(name), ' - ', city) FROM employees;</pre><span class=mu>Common functions run here. Date functions like NOW() and DATE_FORMAT need real MySQL.</span> <button class=\"b try\" data-q=\"SELECT name, CONCAT(UPPER(name), ' - ', city) AS label FROM employees\">UPPER and CONCAT</button>"
+    },
+    {
+      "s": "learn",
+      "t": "21. String functions in practice",
+      "b": "<code>CONCAT_WS('-', a, b)</code> joins with a separator and skips NULLs. <code>SUBSTRING_INDEX(email,'@',-1)</code> gets the domain. <code>LEFT, RIGHT, LOCATE, REPLACE, TRIM, LPAD(id,6,'0')</code>. <code>REGEXP</code> for patterns. Remember: a function on an indexed column stops the index; <code>LIKE 'abc%'</code> can use an index, <code>LIKE '%abc'</code> cannot. <button class=\"b try\" data-q=\"SELECT name, UPPER(name), LENGTH(name), CONCAT(name, ' - ', city) AS tag FROM employees\">Case, length, concat</button> <button class=\"b try\" data-q=\"SELECT LEFT(name, 2) AS short, REPLACE(city, 'Mumbai', 'Bombay') AS c FROM employees\">LEFT and REPLACE</button>"
+    },
+    {
+      "s": "learn",
+      "t": "22. Date and time functions in practice",
+      "b": "<code>NOW()</code>, <code>CURDATE()</code>, <code>DATE_ADD(d, INTERVAL 7 DAY)</code>, <code>DATEDIFF(a,b)</code> (days), <code>TIMESTAMPDIFF(MONTH,a,b)</code>, <code>DATE_FORMAT(d,'%d-%m-%Y')</code>, <code>STR_TO_DATE('04-12-2026','%d-%m-%Y')</code>, <code>LAST_DAY(d)</code>, <code>EXTRACT(YEAR FROM d)</code>. First day of month: <code>DATE_FORMAT(d,'%Y-%m-01')</code>. Filter ranges with <code>&gt;=</code> and <code>&lt;</code> so indexes work. <button class=\"b try\" data-q=\"SELECT id, order_date, YEAR(order_date) AS y, MONTH(order_date) AS m, DATEDIFF('2026-04-01', order_date) AS days_ago FROM orders\">YEAR, MONTH, DATEDIFF (Shop data)</button>"
+    },
+    {
+      "s": "learn",
+      "t": "23. Numeric functions and rounding",
+      "b": "<code>ROUND(x,2)</code>, <code>TRUNCATE(x,2)</code> (cuts, no rounding), <code>CEIL, FLOOR, ABS, MOD(a,b)</code> or <code>%</code>, <code>POWER, SQRT, GREATEST, LEAST</code>. Percent of total: <code>100.0 * part / total</code> (the .0 avoids integer-style surprises). Round only at the end of a calculation, not in the middle. <button class=\"b try\" data-q=\"SELECT name, salary / 7 AS raw, ROUND(salary / 7, 2) AS r2, CEIL(salary / 7) AS up, FLOOR(salary / 7) AS down FROM employees\">ROUND, CEIL, FLOOR</button>"
+    },
+    {
+      "s": "learn",
+      "t": "24. Type casting and conversion",
+      "b": "<code>CAST('12.5' AS DECIMAL(10,2))</code>, <code>CAST(x AS SIGNED)</code>, <code>CAST(d AS DATE)</code>, <code>CONVERT(x, CHAR)</code>. MySQL also converts silently: <code>'5' + 3</code> is 8 and <code>'abc' = 0</code> is true. Silent conversion hides bugs and kills indexes, so cast explicitly and keep column types and parameter types equal."
+    },
+    {
+      "s": "learn",
+      "t": "25. Aggregate functions",
+      "b": "<span class=part>Part 3: Summaries</span><br>They squeeze many rows into one value: <code>COUNT, SUM, AVG, MIN, MAX</code>. Without GROUP BY, all rows form one group.<button class=\"b try\" data-q=\"SELECT COUNT(*), SUM(salary), AVG(salary), MIN(salary), MAX(salary) FROM employees\">All at once</button>"
+    },
+    {
+      "s": "learn",
+      "t": "26. GROUP BY and HAVING",
+      "b": "<code>GROUP BY</code> makes one group per distinct value, then aggregates run per group. <code>WHERE</code> filters rows <i>before</i> grouping, <code>HAVING</code> filters groups <i>after</i>. Every non-aggregated column in SELECT must be in GROUP BY.<button class=\"b try\" data-q=\"SELECT city, COUNT(*) AS people, AVG(salary) AS avg_pay FROM employees GROUP BY city HAVING COUNT(*) > 1 ORDER BY people DESC\">See every step</button>"
+    },
+    {
+      "s": "learn",
+      "t": "27. SELECT execution order",
+      "b": "You write SELECT first, but MySQL thinks in this logical order:<pre>1 FROM / JOIN\n2 ON\n3 WHERE\n4 GROUP BY\n5 HAVING\n6 SELECT\n7 DISTINCT\n8 ORDER BY\n9 LIMIT / OFFSET</pre>Analogy: a kitchen. Get ingredients (FROM), pick good ones (WHERE), group by dish (GROUP BY), keep big orders (HAVING), plate it (SELECT), sort plates (ORDER BY), serve first few (LIMIT).<br>That is why a SELECT alias works in ORDER BY but <b>not</b> in WHERE: WHERE runs before SELECT.<br><b>Logical vs real:</b> the optimizer may reorder joins, use indexes and push filters early. The result must still match the logical order.<button class=\"b try\" data-q=\"SELECT dept_id, COUNT(*) AS total, AVG(salary) AS avg_sal FROM employees WHERE salary > 55000 GROUP BY dept_id HAVING COUNT(*) > 1 ORDER BY avg_sal DESC LIMIT 2\">Run and see all 9 steps</button>"
+    },
+    {
+      "s": "learn",
+      "t": "28. Keys and constraints",
+      "b": "<span class=part>Part 4: Design</span><br>Constraints are rules the database enforces.<pre>CREATE TABLE orders (\n  id INT PRIMARY KEY AUTO_INCREMENT,\n  customer_id INT NOT NULL,\n  status VARCHAR(20) DEFAULT 'new',\n  email VARCHAR(100) UNIQUE,\n  amount DECIMAL(10,2) CHECK (amount &gt;= 0),\n  FOREIGN KEY (customer_id) REFERENCES customers(id)\n    ON DELETE RESTRICT\n);</pre><b>PRIMARY KEY</b> unique id. <b>FOREIGN KEY</b> must point to an existing parent row. <b>ON DELETE CASCADE</b> deletes children too, <b>RESTRICT</b> blocks the delete. <b>CHECK</b> is enforced from MySQL 8.0.16."
+    },
+    {
+      "s": "learn",
+      "t": "29. Entity-relationship modeling",
+      "b": "<span class=part>Part 6: Database design</span><br>Steps: 1) list the nouns (entities). 2) list their attributes. 3) pick a key for each. 4) draw relationships and count them (one-to-one, one-to-many, many-to-many). 5) turn many-to-many into a junction table. 6) normalize. 7) add constraints and indexes. 8) test the design by writing the 10 queries the app needs.<br>Example, library: books, authors, <b>book_authors</b> (junction), members, loans (member_id, book_id, loaned_at, returned_at)."
+    },
+    {
+      "s": "learn",
+      "t": "30. Choosing primary keys",
+      "b": "<b>Surrogate key</b> (BIGINT AUTO_INCREMENT): stable, small, never changes. <b>Natural key</b> (email, ISBN): meaningful but can change or repeat, so keep it as a UNIQUE column, not the primary key. <b>Composite key</b> (order_id, product_id): good for junction tables. <b>UUID</b>: good for merging systems, but random UUIDs fragment the index (use ordered UUIDs). Sequential ids are guessable, so show a public random id in URLs. INT tops out at about 2.1 billion (4.29 billion UNSIGNED): use BIGINT for big tables. <button class=\"b try\" data-q=\"CREATE TABLE enroll (student INT, course INT, PRIMARY KEY (student, course)); INSERT INTO enroll VALUES (1,10),(1,11); SELECT * FROM enroll\">Composite key table</button>"
+    },
+    {
+      "s": "learn",
+      "t": "31. Modeling relationships",
+      "b": "<pre>-- one-to-many: foreign key on the MANY side\norders(customer_id REFERENCES customers(id))\n-- one-to-one: child PK is also the FK\nuser_profiles(user_id PRIMARY KEY REFERENCES users(id))\n-- many-to-many: junction table, composite PK\norder_items(order_id, product_id, qty, PRIMARY KEY (order_id, product_id))\n-- self reference\nemployees(manager_id REFERENCES employees(id))</pre>Index every foreign key column. Avoid polymorphic columns like (owner_type, owner_id): the database cannot enforce them. <button class=\"b try\" data-q=\"SELECT o.id, p.name, i.qty FROM orders o JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id ORDER BY o.id\">Junction table (Shop data)</button>"
+    },
+    {
+      "s": "learn",
+      "t": "32. JOINs",
+      "b": "<b>INNER</b>: only matching rows. <b>LEFT</b>: all left rows, NULL when no match. <b>RIGHT</b>: mirror of LEFT. <b>CROSS</b>: every pair. <b>Self join</b>: a table joined to itself (employee and manager).<br><button class=\"b try\" data-q=\"SELECT e.name, d.name AS dept FROM employees e JOIN departments d ON e.dept_id = d.id\">INNER</button> <button class=\"b try\" data-q=\"SELECT e.name, d.name AS dept FROM employees e LEFT JOIN departments d ON e.dept_id = d.id\">LEFT (Sam has no dept)</button> <button class=\"b try\" data-q=\"SELECT e.name, m.name AS manager FROM employees e LEFT JOIN employees m ON e.manager_id = m.id\">Self join</button><br><span class=mu>Edit the query after loading it and run again to see how the result changes.</span>"
+    },
+    {
+      "s": "learn",
+      "t": "33. CROSS, NATURAL and USING joins",
+      "b": "<code>CROSS JOIN</code>: every row with every row (dates times products). <code>JOIN t2 USING (dept_id)</code>: shortcut when both tables have the same column name; the column appears once. <code>NATURAL JOIN</code> joins on all same-named columns: avoid it, a new column can silently change your join. <button class=\"b try\" data-q=\"SELECT d.name, e.name FROM departments d CROSS JOIN employees e LIMIT 6\">CROSS JOIN (first 6)</button>"
+    },
+    {
+      "s": "learn",
+      "t": "34. JOIN visualizer (animated)",
+      "b": "Pick a join type. Green rows are matches, blue rows are left-only (NULL on the right), orange rows are right-only. <button class=b onclick=\"jv('INNER')\">INNER</button> <button class=b onclick=\"jv('LEFT')\">LEFT</button> <button class=b onclick=\"jv('RIGHT')\">RIGHT</button> <button class=b onclick=\"jv('FULL')\">FULL</button> <button class=b onclick=\"jv('CROSS')\">CROSS</button><div id=jvo class=mu style=\"margin-top:8px\">Tap a join type above.</div>"
+    },
+    {
+      "s": "learn",
+      "t": "35. Subqueries, CTEs, window functions",
+      "b": "A <b>subquery</b> is a query inside a query. <b>Correlated</b> means it uses a column of the outer row, so it runs once per outer row. A <b>CTE</b> (<code>WITH x AS (...)</code>) names a subquery for reuse; <code>WITH RECURSIVE</code> walks trees like manager chains. <b>Window functions</b> calculate over related rows without collapsing them:<pre>SELECT name, salary,\n  RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS rnk\nFROM employees;</pre>Order: window functions run after WHERE/GROUP BY/HAVING, at the SELECT step. For a CTE, MySQL builds the CTE first, then the main query.<br><span class=mu>Subqueries and simple CTEs run here; window functions and recursive CTEs need real MySQL.</span> <button class=\"b try\" data-q=\"SELECT name FROM employees WHERE salary > (SELECT AVG(salary) FROM employees)\">Subquery</button> <button class=\"b try\" data-q=\"WITH rich AS (SELECT * FROM employees WHERE salary > 80000) SELECT name, salary FROM rich\">CTE</button>"
+    },
+    {
+      "s": "learn",
+      "t": "36. Subquery types",
+      "b": "<b>Scalar</b>: returns one value (<code>salary &gt; (SELECT AVG(salary) FROM e)</code>); more than one row is error 1242. <b>List</b>: <code>id IN (SELECT ...)</code>. <b>Table</b>: in FROM (derived table, needs an alias). <b>EXISTS</b>: true if any row exists. <code>ANY</code> and <code>ALL</code> compare with a set. Prefer a JOIN or EXISTS when the subquery returns many rows. <button class=\"b try\" data-q=\"SELECT name, salary FROM employees WHERE salary > (SELECT AVG(salary) FROM employees)\">Scalar</button> <button class=\"b try\" data-q=\"SELECT name FROM employees WHERE dept_id IN (SELECT id FROM departments WHERE name = 'Sales')\">IN list</button> <button class=\"b try\" data-q=\"SELECT name FROM departments d WHERE EXISTS (SELECT 1 FROM employees e WHERE e.dept_id = d.id)\">EXISTS</button> <button class=\"b try\" data-q=\"SELECT t.dept_id, t.total FROM (SELECT dept_id, SUM(salary) AS total FROM employees GROUP BY dept_id) t WHERE t.total > 100000\">Derived table</button>"
+    },
+    {
+      "s": "learn",
+      "t": "37. Correlated subqueries",
+      "b": "A correlated subquery uses a column of the outer row, so logically it runs once per outer row.<pre>SELECT name, salary FROM employees e\nWHERE salary &gt; (SELECT AVG(salary) FROM employees\n                WHERE dept_id = e.dept_id);</pre>Employees above their own department average. It can be slow on big tables; rewrite with a JOIN to a grouped derived table, or with <code>AVG(salary) OVER (PARTITION BY dept_id)</code>. <button class=\"b try\" data-q=\"SELECT name, salary FROM employees e WHERE salary > (SELECT AVG(salary) FROM employees WHERE dept_id = e.dept_id)\">Above own dept average</button>"
+    },
+    {
+      "s": "learn",
+      "t": "38. Derived tables vs CTEs",
+      "b": "A <b>derived table</b> is a subquery in FROM (must have an alias). A <b>CTE</b> (<code>WITH x AS (...)</code>) gives it a name, can be referenced several times, reads top to bottom, and can be recursive. Both work the same for results. MySQL 8 may merge or materialize either one, so a CTE is for readability, not a speed guarantee. Several CTEs: <code>WITH a AS (...), b AS (...) SELECT ...</code>. <button class=\"b try\" data-q=\"WITH dept_total AS (SELECT dept_id, SUM(salary) AS total FROM employees GROUP BY dept_id) SELECT d.name, t.total FROM departments d JOIN dept_total t ON t.dept_id = d.id ORDER BY t.total DESC\">CTE version</button>"
+    },
+    {
+      "s": "learn",
+      "t": "39. Set operations: UNION, INTERSECT, EXCEPT",
+      "b": "Combine whole result sets. Both queries need the same number of columns with compatible types; names come from the first query. <code>UNION</code> removes duplicates, <code>UNION ALL</code> keeps them. <code>INTERSECT</code> (common rows) and <code>EXCEPT</code> (rows only in the first) exist from MySQL 8.0.31; before that use <code>IN</code> or <code>NOT EXISTS</code>. A final ORDER BY or LIMIT applies to the combined result. <button class=\"b try\" data-q=\"SELECT city FROM employees WHERE salary > 90000 UNION SELECT city FROM employees WHERE dept_id = 3\">UNION</button> <button class=\"b try\" data-q=\"SELECT city FROM employees WHERE salary > 90000 UNION ALL SELECT city FROM employees WHERE dept_id = 3\">UNION ALL</button> <button class=\"b try\" data-q=\"SELECT dept_id FROM employees INTERSECT SELECT id FROM departments\">INTERSECT</button> <button class=\"b try\" data-q=\"SELECT name FROM employees EXCEPT SELECT name FROM employees WHERE salary > 70000\">EXCEPT</button>"
+    },
+    {
+      "s": "learn",
+      "t": "40. Window functions in depth",
+      "b": "<span class=part>Part 5: Advanced</span><br>A window function calculates over a set of rows (the window) but keeps every row. Syntax: <code>func() OVER (PARTITION BY a ORDER BY b)</code>.<pre>SELECT name, dept_id, salary,\n  ROW_NUMBER() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS rn,\n  RANK() OVER (ORDER BY salary DESC) AS rnk,\n  SUM(salary) OVER (PARTITION BY dept_id) AS dept_total,\n  LAG(salary) OVER (ORDER BY id) AS prev_salary\nFROM employees;</pre>Ranking: ROW_NUMBER, RANK, DENSE_RANK. Neighbors: LAG, LEAD. Running total: <code>SUM(x) OVER (ORDER BY d)</code>. Top N per group: compute ROW_NUMBER in a CTE, then filter <code>rn &lt;= 2</code>."
+    },
+    {
+      "s": "learn",
+      "t": "41. Recursive CTE example",
+      "b": "A recursive CTE has an <b>anchor</b> (start rows) and a <b>recursive part</b> that repeats on the newest rows until nothing new appears. Example: reporting chain.<pre>WITH RECURSIVE chain AS (\n  SELECT id, name, manager_id, 1 AS lvl\n  FROM employees WHERE manager_id IS NULL\n  UNION ALL\n  SELECT e.id, e.name, e.manager_id, c.lvl + 1\n  FROM employees e JOIN chain c ON e.manager_id = c.id\n)\nSELECT * FROM chain ORDER BY lvl;</pre>Always make sure it ends (the data must not loop), or set <code>cte_max_recursion_depth</code>."
+    },
+    {
+      "s": "learn",
+      "t": "42. Top N per group",
+      "b": "<pre>WITH r AS (\n  SELECT name, dept_id, salary,\n    ROW_NUMBER() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS rn\n  FROM employees)\nSELECT * FROM r WHERE rn &lt;= 2;</pre>Top 2 earners per department. Use <code>RANK</code> or <code>DENSE_RANK</code> when ties should all be kept. You cannot filter a window function directly in WHERE; compute it in a CTE first."
+    },
+    {
+      "s": "learn",
+      "t": "43. Running totals and moving averages",
+      "b": "<pre>SELECT d, amount,\n  SUM(amount) OVER (ORDER BY d\n    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running,\n  AVG(amount) OVER (ORDER BY d\n    ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS avg3\nFROM sales;</pre>Write the frame (<code>ROWS BETWEEN</code>) explicitly: the default frame uses RANGE, which treats equal dates as one step."
+    },
+    {
+      "s": "learn",
+      "t": "44. Gaps and islands",
+      "b": "<b>Gaps</b>: missing ids. <b>Islands</b>: streaks of consecutive values. Trick for date streaks: <code>d - INTERVAL ROW_NUMBER() OVER (ORDER BY d) DAY</code> is the same for all dates in one streak, so group by it. Missing ids: <code>SELECT id + 1 FROM t a WHERE NOT EXISTS (SELECT 1 FROM t b WHERE b.id = a.id + 1)</code>. <button class=\"b try\" data-q=\"SELECT a.id + 1 AS gap_after FROM employees a WHERE NOT EXISTS (SELECT 1 FROM employees b WHERE b.id = a.id + 1)\">Find the gap after the last id</button>"
+    },
+    {
+      "s": "learn",
+      "t": "45. Pivot with CASE",
+      "b": "MySQL has no PIVOT keyword. Use conditional aggregates:<pre>SELECT product,\n  SUM(CASE WHEN m = 1 THEN amount END) AS jan,\n  SUM(CASE WHEN m = 2 THEN amount END) AS feb\nFROM sales GROUP BY product;</pre>Unknown number of columns needs dynamic SQL with a prepared statement. Unpivot (columns to rows) uses <code>UNION ALL</code>. <button class=\"b try\" data-q=\"SELECT dept_id, SUM(CASE WHEN city = 'Mumbai' THEN 1 ELSE 0 END) AS mumbai, SUM(CASE WHEN city = 'Pune' THEN 1 ELSE 0 END) AS pune FROM employees GROUP BY dept_id\">Count per city, as columns</button>"
+    },
+    {
+      "s": "learn",
+      "t": "46. Finding and removing duplicates",
+      "b": "Find: <code>GROUP BY col HAVING COUNT(*) &gt; 1</code>. Mark extras: <code>ROW_NUMBER() OVER (PARTITION BY email ORDER BY id)</code> and keep rn = 1. Delete in MySQL with a self join (<code>DELETE a FROM t a JOIN t b ON a.email=b.email AND a.id&gt;b.id</code>). Prevent forever with a UNIQUE index. Always back up or test with SELECT first.<button class=\"b try\" data-q=\"SELECT city, COUNT(*) FROM employees GROUP BY city HAVING COUNT(*) > 1\">Try</button>"
+    },
+    {
+      "s": "learn",
+      "t": "47. Calendar tables and date ranges",
+      "b": "A report that skips days with no data is wrong. Build a calendar and LEFT JOIN to it.<pre>WITH RECURSIVE cal AS (\n  SELECT DATE('2026-03-01') AS d\n  UNION ALL SELECT d + INTERVAL 1 DAY FROM cal WHERE d &lt; '2026-03-31')\nSELECT cal.d, COALESCE(SUM(o.total),0) AS sales\nFROM cal LEFT JOIN orders o ON DATE(o.created_at) = cal.d\nGROUP BY cal.d;</pre>For big data keep a permanent calendar table."
+    },
+    {
+      "s": "learn",
+      "t": "48. Normalization and schema design",
+      "b": "Design steps: list the things (customers, orders, products), give each a table with a primary key, link them with foreign keys.<br><b>1-to-many:</b> one customer, many orders (foreign key on the many side).<br><b>Many-to-many:</b> orders and products need a <b>junction table</b> (order_items). <br><b>Normal forms:</b> 1NF one value per cell; 2NF no partial dependency; 3NF no column depends on a non-key column. Store each fact once. Switch the Playground to the Shop dataset to see this design."
+    },
+    {
+      "s": "learn",
+      "t": "49. Denormalization and when to use it",
+      "b": "Normalize first, denormalize only for a measured problem. Good reasons: <b>snapshot values</b> (copy unit_price into order_items, because the product price changes later; this one is required, not optional), <b>counters</b> (comment_count), <b>summary tables</b> for reports. Costs: copies can drift apart, so update them in the same transaction or with a trigger. JSON columns suit flexible, rarely filtered attributes; filter often on a field and you need a generated column with an index."
+    },
+    {
+      "s": "learn",
+      "t": "50. Common schema patterns",
+      "b": "<b>Tags:</b> tags + post_tags junction. <b>Hierarchy:</b> adjacency list (parent_id) with recursive CTE is simplest; closure table or materialized path for fast subtree queries. <b>Status:</b> lookup table (can add values without ALTER) or ENUM (simple, hard to change). <b>Multi-tenant:</b> tenant_id on every table and first in indexes. <b>Avoid:</b> EAV (entity, attribute, value) tables: no types, painful queries."
+    },
+    {
+      "s": "learn",
+      "t": "51. Money, time and IDs in schemas",
+      "b": "Money: <code>DECIMAL(19,4)</code> or whole minor units (paise or cents) in BIGINT, plus a currency code. Time: store UTC, convert in the UI; add created_at and updated_at. Phone numbers and zip codes are VARCHAR, not INT (leading zeros, plus sign). Lowercase emails before storing, put a UNIQUE index. Do not store values you can compute (age from birth date). Store files in object storage and keep only the URL in the table."
+    },
+    {
+      "s": "learn",
+      "t": "52. Soft deletes, audit and history",
+      "b": "<b>Soft delete:</b> <code>deleted_at TIMESTAMP NULL</code>. Every query must add <code>WHERE deleted_at IS NULL</code>. UNIQUE keys then clash with deleted rows (fix: include deleted_at in the key or use a generated column). Often an <b>archive table</b> is cleaner. <b>Audit:</b> <code>updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP</code>, plus a history table filled by triggers or the app. Remember legal deletion rules (GDPR): soft delete is not erasure. <button class=\"b try\" data-q=\"ALTER TABLE employees ADD COLUMN deleted_at VARCHAR(20); UPDATE employees SET deleted_at = '2026-12-04' WHERE id = 6; SELECT name FROM employees WHERE deleted_at IS NULL\">Soft delete demo</button>"
+    },
+    {
+      "s": "learn",
+      "t": "53. Worked design: e-commerce",
+      "b": "<pre>customers(id PK, email UNIQUE, name, created_at)\naddresses(id PK, customer_id FK, line1, city, pincode)\nproducts(id PK, sku UNIQUE, name, price DECIMAL(10,2))\norders(id PK, customer_id FK, status, total DECIMAL(10,2),\n       created_at, INDEX(customer_id, created_at))\norder_items(order_id FK, product_id FK, qty,\n       unit_price DECIMAL(10,2), PRIMARY KEY(order_id, product_id))\npayments(id PK, order_id FK, amount, status, idempotency_key UNIQUE)</pre>Notes: unit_price is a snapshot; idempotency_key stops double charges; the index on (customer_id, created_at) serves the page My Orders. Open the Shop dataset in the Playground and run joins over this design. <button class=\"b try\" data-q=\"SELECT c.name, SUM(i.qty * p.price) AS revenue FROM customers c JOIN orders o ON o.customer_id = c.id JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id WHERE o.status &lt;> 'cancelled' GROUP BY c.name ORDER BY revenue DESC\">Revenue per customer (Shop data)</button>"
+    },
+    {
+      "s": "learn",
+      "t": "54. Indexes and EXPLAIN",
+      "b": "An index is the index at the back of a book: find the page without reading all pages (a B-tree). A composite index <code>(a,b,c)</code> works for <code>a</code>, <code>a,b</code>, <code>a,b,c</code> (leftmost prefix), not for <code>b</code> alone.<br><code>EXPLAIN SELECT ...</code> shows the real plan. Watch <code>type</code> (<code>ALL</code> = full scan, bad; <code>ref</code>/<code>range</code>/<code>const</code> = good), <code>key</code> (index used) and <code>rows</code> (estimate)."
+    },
+    {
+      "s": "learn",
+      "t": "55. Index types",
+      "b": "<b>B-tree</b> (default): equality, ranges, ORDER BY, prefix LIKE. <b>Hash</b>: MEMORY engine only (InnoDB builds an adaptive hash internally). <b>FULLTEXT</b>: word search. <b>SPATIAL</b> (R-tree): geographic data. Variants: UNIQUE, composite, prefix, descending, functional, invisible, multi-valued (JSON arrays). Choose by the query you need to speed up."
+    },
+    {
+      "s": "learn",
+      "t": "56. Full-text search",
+      "b": "<pre>ALTER TABLE posts ADD FULLTEXT(title, body);\nSELECT * FROM posts\nWHERE MATCH(title, body) AGAINST('mysql index' IN NATURAL LANGUAGE MODE);\n-- boolean: AGAINST('+mysql -oracle index*' IN BOOLEAN MODE)</pre>Much better than <code>LIKE '%word%'</code>. Limits: short words (under 3 characters by default) and stopwords are ignored. For ranking, typo tolerance and big scale, use a search engine (Elasticsearch, OpenSearch)."
+    },
+    {
+      "s": "learn",
+      "t": "57. Query optimization checklist",
+      "b": "1. Run <code>EXPLAIN</code> (or EXPLAIN ANALYZE).<br>2. Look for <code>type=ALL</code> and big <code>rows</code>.<br>3. Index columns in WHERE, JOIN ON and ORDER BY.<br>4. Do not wrap indexed columns in functions.<br>5. Select only needed columns, not <code>*</code>.<br>6. Filter early, use LIMIT.<br>7. Avoid big OFFSET, use keyset paging.<br>8. Avoid N+1 queries: use a JOIN or batch.<br>9. Keep statistics fresh: <code>ANALYZE TABLE</code>.<br>10. Measure again after each change."
+    },
+    {
+      "s": "learn",
+      "t": "58. Buffer pool and memory tuning",
+      "b": "The <b>buffer pool</b> caches table and index pages in RAM; most speed comes from it. On a dedicated server set <code>innodb_buffer_pool_size</code> to roughly 50 to 70 percent of RAM. Check the hit rate: <code>Innodb_buffer_pool_reads</code> (disk) should be tiny next to <code>Innodb_buffer_pool_read_requests</code>. Per-connection buffers (sort, join) multiply by connections, so do not set them huge. Do not tune blindly: measure, change one thing, measure again."
+    },
+    {
+      "s": "learn",
+      "t": "59. Statistics and optimizer hints",
+      "b": "The optimizer chooses plans from statistics (row counts, cardinality). Stale stats mean bad plans: <code>ANALYZE TABLE t</code>. For skewed data use histograms: <code>ANALYZE TABLE t UPDATE HISTOGRAM ON status</code>. Hints: <code>FORCE INDEX (idx)</code>, <code>IGNORE INDEX</code>, <code>/*+ NO_RANGE_OPTIMIZATION(t) */</code>, <code>STRAIGHT_JOIN</code>. Hints are a last resort: they stop helping when data changes."
+    },
+    {
+      "s": "learn",
+      "t": "60. Join algorithms",
+      "b": "<b>Nested loop</b>: for each row of the outer table, look up matches in the inner table (fast with an index on the inner join column). <b>Hash join</b> (8.0.18+): when there is no useful index, build a hash table of the smaller side and probe it. The optimizer picks the join order, usually starting from the table with the fewest rows after filters. Rule of thumb: index the join column on the table you look up. <button class=\"b try\" data-q=\"SELECT e.name, d.name FROM employees e JOIN departments d ON e.dept_id = d.id\">Inspect a join</button>"
+    },
+    {
+      "s": "learn",
+      "t": "61. Indexing strategy in practice",
+      "b": "<span class=part>Part 7: Production</span><br>Design indexes from your real queries, not from guesses. Index foreign keys. Order composite columns: equality first, range last. Drop redundant indexes (<code>(a)</code> is covered by <code>(a,b)</code>). Long VARCHAR: prefix index <code>(title(20))</code>. Text search: FULLTEXT. Test a drop safely with <code>ALTER TABLE t ALTER INDEX i INVISIBLE</code> (8.0). Find unused ones in <code>sys.schema_unused_indexes</code>. Check cardinality with <code>SHOW INDEX FROM t</code>."
+    },
+    {
+      "s": "learn",
+      "t": "62. Reading a slow query end to end",
+      "b": "1) Find it in the slow log. 2) <code>EXPLAIN ANALYZE</code> it.<pre>SELECT * FROM orders WHERE customer_id = 42 ORDER BY created_at DESC LIMIT 10;\n-- before: type=ALL, rows=2,000,000, Using filesort\nALTER TABLE orders ADD INDEX idx_cust_created (customer_id, created_at);\n-- after: type=ref, rows=10, no filesort</pre>3) Re-run and compare real time. 4) Check writes did not get much slower. 5) Deploy, then watch."
+    },
+    {
+      "s": "learn",
+      "t": "63. Views, procedures, triggers",
+      "b": "A <b>view</b> is a saved SELECT. A <b>stored procedure</b> is a saved block of SQL you CALL. A <b>function</b> returns one value. A <b>trigger</b> runs by itself before/after INSERT, UPDATE or DELETE (for example, writing an audit log)."
+    },
+    {
+      "s": "learn",
+      "t": "64. Views in depth",
+      "b": "<pre>CREATE VIEW high_paid AS\n  SELECT id, name, salary FROM employees WHERE salary &gt; 80000\n  WITH CHECK OPTION;</pre>A simple view (no aggregates, DISTINCT, GROUP BY, UNION) is <b>updatable</b>. <code>WITH CHECK OPTION</code> rejects rows that would leave the view. Use views to hide columns (access control), simplify joins, keep an old interface after a schema change. A view does not store data and is not faster by itself."
+    },
+    {
+      "s": "learn",
+      "t": "65. Stored procedures by example",
+      "b": "<pre>DELIMITER //\nCREATE PROCEDURE raise_salary(IN d INT, IN pct DECIMAL(5,2), OUT n INT)\nBEGIN\n  UPDATE employees SET salary = salary * (1 + pct/100) WHERE dept_id = d;\n  SET n = ROW_COUNT();\nEND //\nDELIMITER ;\nCALL raise_salary(1, 5, @changed);\nSELECT @changed;</pre><code>DELIMITER</code> lets the client accept <code>;</code> inside the body. Good for reusable batch logic near the data; hard to version, test and debug, so keep business logic in the app unless there is a reason."
+    },
+    {
+      "s": "learn",
+      "t": "66. Error handling in procedures",
+      "b": "<pre>BEGIN\n  DECLARE EXIT HANDLER FOR SQLEXCEPTION\n  BEGIN ROLLBACK; RESIGNAL; END;\n  START TRANSACTION;\n  -- statements\n  IF bad THEN\n    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid amount';\n  END IF;\n  COMMIT;\nEND</pre><code>SIGNAL</code> raises your own error, <code>RESIGNAL</code> passes one on, <code>GET DIAGNOSTICS</code> reads details."
+    },
+    {
+      "s": "learn",
+      "t": "67. Triggers by example",
+      "b": "<pre>CREATE TRIGGER emp_audit AFTER UPDATE ON employees\nFOR EACH ROW\nINSERT INTO audit_log (emp_id, old_salary, new_salary, at)\nVALUES (OLD.id, OLD.salary, NEW.salary, NOW());</pre><code>OLD</code> is the row before, <code>NEW</code> after. BEFORE triggers can fix or validate <code>NEW</code> values. Cautions: hidden logic, slower bulk loads, and cascaded foreign key actions do not fire triggers in InnoDB."
+    },
+    {
+      "s": "learn",
+      "t": "68. Cursors and loops",
+      "b": "A cursor reads rows one by one inside a procedure: <code>DECLARE c CURSOR FOR SELECT ...; OPEN c; FETCH c INTO x; CLOSE c;</code> with a <code>NOT FOUND</code> handler to stop. Loops: <code>WHILE ... DO ... END WHILE</code>, <code>LOOP</code> with <code>LEAVE</code>. Row by row is slow. Think in sets: one UPDATE with a JOIN beats a cursor almost always."
+    },
+    {
+      "s": "learn",
+      "t": "69. Prepared statements and variables",
+      "b": "<pre>SET @id = 5;\nPREPARE s FROM 'SELECT * FROM employees WHERE id = ?';\nEXECUTE s USING @id;\nDEALLOCATE PREPARE s;</pre>Prepared statements parse once, run many times, and keep data separate from code (safe from injection). App drivers do the same with <code>?</code> placeholders. <code>@name</code> are session variables."
+    },
+    {
+      "s": "learn",
+      "t": "70. Temporary tables",
+      "b": "<code>CREATE TEMPORARY TABLE t AS SELECT ...;</code> exists only for your connection and vanishes when it closes. Use it to store an expensive intermediate result you reuse several times. Limit: you cannot reference the same temporary table twice in one query. Do not confuse it with the internal temp tables MySQL makes for sorts (<code>Using temporary</code> in EXPLAIN)."
+    },
+    {
+      "s": "learn",
+      "t": "71. Events and scheduled jobs",
+      "b": "<pre>SET GLOBAL event_scheduler = ON;\nCREATE EVENT purge_old_logs\nON SCHEDULE EVERY 1 DAY STARTS '2026-12-05 02:00:00'\nDO DELETE FROM logs WHERE created &lt; NOW() - INTERVAL 90 DAY LIMIT 10000;</pre>Fine for simple cleanup. For complex jobs, retries and alerts use an external scheduler (cron, Airflow, a job queue). Monitor that jobs actually run."
+    },
+    {
+      "s": "learn",
+      "t": "72. Transactions and locks",
+      "b": "ACID: Atomic, Consistent, Isolated, Durable. <code>START TRANSACTION; ... COMMIT;</code> or <code>ROLLBACK;</code>. Isolation levels, weak to strong: READ UNCOMMITTED (dirty reads), READ COMMITTED, REPEATABLE READ (MySQL default), SERIALIZABLE. <b>Deadlock</b>: A waits for B and B waits for A. InnoDB kills one transaction. Fix: touch rows in the same order, keep transactions short, and retry. <button class=\"b try\" data-q=\"START TRANSACTION; DELETE FROM employees WHERE dept_id = 2; SELECT COUNT(*) FROM employees; ROLLBACK; SELECT COUNT(*) FROM employees\">ROLLBACK demo</button> <button class=\"b try\" data-q=\"START TRANSACTION; DELETE FROM employees WHERE dept_id = 2; COMMIT; SELECT COUNT(*) FROM employees\">COMMIT demo</button>"
+    },
+    {
+      "s": "learn",
+      "t": "73. How InnoDB stores data",
+      "b": "Data lives in 16 KB <b>pages</b> inside one tablespace file (<code>.ibd</code>) per table. The table is stored as a B-tree on the <b>primary key</b> (clustered index): leaf pages hold full rows. A secondary index leaf holds the indexed value plus the primary key, so a lookup may need a second jump. That is why a short primary key keeps every index smaller. Random inserts split pages and fragment; <code>OPTIMIZE TABLE</code> rebuilds."
+    },
+    {
+      "s": "learn",
+      "t": "74. MVCC and the undo log",
+      "b": "Each row version has a hidden transaction id. When a row changes, the old version goes to the <b>undo log</b>. A reader uses a snapshot (read view) and walks back to the version that existed then, so <b>readers do not block writers</b>. In REPEATABLE READ the snapshot is taken at the first read; in READ COMMITTED each statement gets a new one. A very long transaction stops old versions being purged (watch the history list length)."
+    },
+    {
+      "s": "learn",
+      "t": "75. Redo log, binary log and crash recovery",
+      "b": "<b>Redo log</b> (InnoDB): write-ahead log, replayed after a crash, gives durability. <b>Undo log</b>: rolls back and serves old versions. <b>Binary log</b> (server): all changes, used by replication and point-in-time recovery. Commit is a two-phase commit across redo and binlog. Full durability: <code>innodb_flush_log_at_trx_commit=1</code> and <code>sync_binlog=1</code> (slower but safe)."
+    },
+    {
+      "s": "learn",
+      "t": "76. Locks and deadlocks in detail",
+      "b": "InnoDB uses row locks. <b>Shared (S)</b> lock: many readers. <b>Exclusive (X)</b> lock: one writer. A plain SELECT takes no lock (it reads a snapshot, MVCC). <code>SELECT ... FOR UPDATE</code> takes X locks. In REPEATABLE READ, <b>gap and next-key locks</b> also block inserts into a range.<br><b>Deadlock:</b><pre>Session A: UPDATE acc SET b=b-1 WHERE id=1;\nSession B: UPDATE acc SET b=b-1 WHERE id=2;\nSession A: UPDATE acc SET b=b+1 WHERE id=2; -- waits\nSession B: UPDATE acc SET b=b+1 WHERE id=1; -- deadlock</pre>InnoDB rolls back one session (error 1213). Fix: same lock order, short transactions, retry. Inspect with <code>SHOW ENGINE INNODB STATUS</code>."
+    },
+    {
+      "s": "learn",
+      "t": "77. Transactions in application code",
+      "b": "Keep transactions short. Never call an API or wait for a user inside one. Always COMMIT or ROLLBACK in a finally block (leaked connections hold locks). Retry on deadlock (1213) and lock wait timeout (1205) with a small random backoff. Make writes <b>idempotent</b>: a UNIQUE idempotency key makes a retried request safe. Remember: after a failed statement in a transaction, decide explicitly whether to roll back everything."
+    },
+    {
+      "s": "learn",
+      "t": "78. Concurrency patterns",
+      "b": "<b>Stop overselling (atomic guard):</b><pre>UPDATE stock SET qty = qty - 1 WHERE product_id = 5 AND qty &gt; 0;\n-- affected rows = 0 means sold out</pre><b>Optimistic locking:</b><pre>UPDATE products SET name = ?, version = version + 1\nWHERE id = 5 AND version = 7;</pre>0 rows affected means someone else changed it first. <b>Pessimistic:</b> <code>SELECT ... FOR UPDATE</code>. <b>Double booking:</b> a UNIQUE (room_id, slot) constraint is the safest guard. <b>Queues:</b> <code>FOR UPDATE SKIP LOCKED</code>. <button class=\"b try\" data-q=\"CREATE TABLE stock (product_id INT, qty INT); INSERT INTO stock VALUES (5, 1); UPDATE stock SET qty = qty - 1 WHERE product_id = 5 AND qty > 0; UPDATE stock SET qty = qty - 1 WHERE product_id = 5 AND qty > 0; SELECT * FROM stock\">Stock guard (second update affects 0 rows)</button>"
+    },
+    {
+      "s": "learn",
+      "t": "79. Users and privileges (DCL)",
+      "b": "<pre>CREATE USER 'app'@'localhost' IDENTIFIED BY 'strong_password';\nGRANT SELECT, INSERT, UPDATE ON shop.* TO 'app'@'localhost';\nSHOW GRANTS FOR 'app'@'localhost';\nREVOKE INSERT ON shop.* FROM 'app'@'localhost';</pre>Principle of least privilege: give each app only what it needs. Never use root in your application."
+    },
+    {
+      "s": "learn",
+      "t": "80. Security and SQL injection",
+      "b": "Never build SQL with string concatenation:<pre>\"SELECT * FROM users WHERE name = '\" + input + \"'\"\n-- input:  ' OR '1'='1   returns every user</pre>Use <b>prepared statements</b> (placeholders <code>?</code>) so data can never become code. Dynamic column or table names cannot be parameters: check them against a whitelist. Also: least privilege users, TLS for connections, hash passwords in the app with bcrypt or argon2 (never store plain text), encrypt sensitive data, keep secrets out of code."
+    },
+    {
+      "s": "learn",
+      "t": "81. Production topics",
+      "b": "<b>Backups:</b> <code>mysqldump</code> for logical backups, binary logs for point-in-time recovery. Test restores.<br><b>Replication:</b> a primary sends changes to replicas; reads go to replicas (watch replication lag).<br><b>Connection pooling:</b> reuse connections, do not open one per request.<br><b>Migrations:</b> change schema in small, versioned steps.<br><b>Monitoring:</b> slow query log, connections, buffer pool hit rate.<br><b>Partitioning/sharding:</b> only when one server is truly not enough."
+    },
+    {
+      "s": "learn",
+      "t": "82. Schema migrations without downtime",
+      "b": "Use the <b>expand and contract</b> pattern: 1) add the new nullable column. 2) deploy code that writes both. 3) backfill old rows in small batches. 4) switch reads. 5) drop the old column in a later release. Never rename or drop in the same release as the code change. Online DDL: <code>ALTER TABLE t ADD COLUMN c INT, ALGORITHM=INSTANT</code> (8.0.12+), or <code>ALGORITHM=INPLACE, LOCK=NONE</code>. Huge tables: gh-ost or pt-online-schema-change. A long open transaction can block an ALTER and then everything behind it. Test on a production-sized copy and keep a rollback plan. Version migrations with a tool (Flyway, Liquibase)."
+    },
+    {
+      "s": "learn",
+      "t": "83. Replication and failover",
+      "b": "A primary writes a binary log; replicas replay it. Replication is usually <b>asynchronous</b>, so a replica can lag. Problem: a user saves something and the next page reads from a lagging replica and does not see it. Fix: read from the primary right after a write. Use GTIDs for easier failover, semi-sync to reduce data loss. Failover tools: Orchestrator, ProxySQL, InnoDB Cluster. Never write to a replica (set read_only). Take backups from a replica."
+    },
+    {
+      "s": "learn",
+      "t": "84. Backup and recovery",
+      "b": "Decide RPO (how much data you can lose) and RTO (how long you can be down). <b>Logical:</b> <code>mysqldump --single-transaction</code>. <b>Physical:</b> Percona XtraBackup, faster for big data. <b>Point-in-time recovery:</b> restore the last full backup, then replay binary logs up to just before the mistake (<code>mysqlbinlog --stop-datetime</code>). Keep copies in another place, encrypt them, and <b>test a restore regularly</b>. A backup you never restored is only a hope."
+    },
+    {
+      "s": "learn",
+      "t": "85. Scaling: cache, partition, shard",
+      "b": "Climb the ladder in this order: 1) fix queries and indexes. 2) more RAM (<code>innodb_buffer_pool_size</code>). 3) cache hot reads (Redis). 4) read replicas. 5) <b>partition</b> big tables (RANGE by date; dropping an old partition is instant; the partition key must be part of every unique key). 6) archive old data. 7) <b>shard</b> by a key such as tenant_id: cross-shard joins and resharding are hard, so do it last, or use a distributed database."
+    },
+    {
+      "s": "learn",
+      "t": "86. Partitioning in detail",
+      "b": "<pre>CREATE TABLE logs (id BIGINT, created DATE, msg TEXT,\n  PRIMARY KEY (id, created))\nPARTITION BY RANGE (YEAR(created)) (\n  PARTITION p2025 VALUES LESS THAN (2026),\n  PARTITION p2026 VALUES LESS THAN (2027));</pre>Types: RANGE, LIST, HASH, KEY. Queries filtering on the partition key skip other partitions (pruning, visible in EXPLAIN). <code>ALTER TABLE logs DROP PARTITION p2025</code> removes old data instantly. Limits: the partition key must be in every unique key, and InnoDB partitioned tables cannot have foreign keys."
+    },
+    {
+      "s": "learn",
+      "t": "87. Monitoring and troubleshooting",
+      "b": "<code>SHOW FULL PROCESSLIST</code> shows running queries, <code>KILL id</code> stops one. <code>sys.statement_analysis</code> ranks costly queries. <code>sys.innodb_lock_waits</code> shows who blocks whom. Turn on <code>innodb_print_all_deadlocks</code> to log deadlocks. Watch: connections vs max_connections, replication lag, disk space, buffer pool hit rate (on a dedicated server set it to about 50 to 70 percent of RAM). Error Too many connections usually means missing pooling or leaked connections."
+    },
+    {
+      "s": "learn",
+      "t": "88. OLTP vs OLAP",
+      "b": "<b>OLTP</b> (MySQL): many small reads and writes by key, row-oriented, needs ACID. <b>OLAP</b> (warehouses like ClickHouse, BigQuery, Redshift): few huge scans and aggregates, column-oriented. Do not run heavy reports on the primary: use a read replica or copy data to a warehouse (ETL or ELT). Warehouse design: a <b>fact table</b> (events, amounts) joined to <b>dimension tables</b> (date, customer, product): a star schema. <button class=\"b try\" data-q=\"SELECT dept_id, COUNT(*), SUM(salary), AVG(salary) FROM employees GROUP BY dept_id\">OLAP-style summary</button>"
+    },
+    {
+      "s": "learn",
+      "t": "89. Importing and exporting data",
+      "b": "<pre>LOAD DATA INFILE '/var/lib/mysql-files/emp.csv'\nINTO TABLE employees\nFIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '\"'\nIGNORE 1 LINES;\nSELECT * FROM employees INTO OUTFILE '/var/lib/mysql-files/out.csv';</pre>Files must sit in the <code>secure_file_priv</code> folder. <code>LOCAL INFILE</code> is a security risk, keep it off unless needed. Always check the row count after import and load into a staging table before merging."
+    },
+    {
+      "s": "learn",
+      "t": "90. Big tables: batching and archiving",
+      "b": "Touch big tables in chunks: <code>DELETE ... WHERE id BETWEEN ? AND ?</code> or <code>LIMIT 5000</code> in a loop with a short pause. Backfill new columns in batches by primary key range. Move old rows to an archive table (or drop a partition). <code>COUNT(*)</code> on a huge table is slow: use an estimate from <code>information_schema.TABLES</code> when exactness does not matter. Tool: <code>pt-archiver</code>."
+    },
+    {
+      "s": "learn",
+      "t": "91. ORMs and the N+1 problem",
+      "b": "<b>N+1</b>: one query loads 100 orders, then 100 more queries load each customer: 101 queries. Fix with a JOIN or eager loading (two queries: orders, then customers <code>WHERE id IN (...)</code>). Other ORM traps: <code>SELECT *</code> by default, hidden extra queries, slow <code>COUNT</code> for pagination, row-by-row bulk updates. Log SQL in development, read the EXPLAIN, and use raw SQL for reports. <button class=\"b try\" data-q=\"SELECT id, dept_id FROM employees LIMIT 3\">Query 1: orders-like list</button> <button class=\"b try\" data-q=\"SELECT e.name, d.name FROM employees e LEFT JOIN departments d ON e.dept_id = d.id LIMIT 3\">One JOIN instead of N queries</button>"
+    },
+    {
+      "s": "learn",
+      "t": "92. Edge cases: NULL traps",
+      "b": "<span class=part>Part 8: Edge cases</span><br>1) <code>x NOT IN (1, NULL)</code> returns nothing. 2) <code>col = NULL</code> is never true; the null-safe test is <code>&lt;=&gt;</code>. 3) Aggregates skip NULLs: AVG of 10, NULL, 20 is 15. SUM of only NULLs is NULL (use <code>COALESCE(SUM(x),0)</code>). 4) <code>WHERE x &lt;&gt; 5</code> also drops rows where x is NULL. 5) ORDER BY ASC puts NULLs first. 6) A UNIQUE index allows many NULLs. 7) <code>CONCAT('a', NULL)</code> is NULL. 8) GROUP BY and DISTINCT treat NULLs as equal.<button class=\"b try\" data-q=\"SELECT COUNT(*), COUNT(dept_id), AVG(dept_id) FROM employees\">Try COUNT and AVG</button>"
+    },
+    {
+      "s": "learn",
+      "t": "93. Edge cases: GROUP BY",
+      "b": "MySQL 8 has <code>ONLY_FULL_GROUP_BY</code>: every selected column must be grouped, aggregated, or depend on the grouped primary key; otherwise error 1055. <code>ANY_VALUE(col)</code> says you do not care which value. Older versions sorted groups silently, 8.0 does not, so always write ORDER BY. An aggregate on an <b>empty set</b> without GROUP BY still returns one row (COUNT 0, SUM NULL); with GROUP BY it returns zero rows. <code>HAVING</code> without GROUP BY treats the whole table as one group. <button class=\"b try\" data-q=\"SELECT COUNT(*), SUM(salary) FROM employees WHERE salary > 999999\">Aggregate on empty set: 1 row</button> <button class=\"b try\" data-q=\"SELECT city, COUNT(*) FROM employees WHERE salary > 999999 GROUP BY city\">With GROUP BY: 0 rows</button>"
+    },
+    {
+      "s": "learn",
+      "t": "94. Edge cases: JOIN surprises",
+      "b": "<b>Fan-out:</b> joining one-to-many twice multiplies rows, so SUM and COUNT get inflated. Fix: aggregate each side in a subquery first, then join. <b>NULL keys never match</b> in a join. A forgotten ON gives a cross join. A LEFT JOIN with a WHERE on the right table becomes an INNER JOIN. Self join pairs: use <code>a.id &lt; b.id</code> to avoid (A,B) and (B,A). Joining columns with different types or collations can disable the index.<button class=\"b try\" data-q=\"SELECT d.name, SUM(e.salary) FROM departments d JOIN employees e ON e.dept_id = d.id JOIN projects p ON p.dept_id = d.id GROUP BY d.name\">See inflated SUM</button>"
+    },
+    {
+      "s": "learn",
+      "t": "95. Edge cases: strings and dates",
+      "b": "Default collation is case and accent insensitive: <code>'a' = 'A'</code> is true (use a _bin collation or BINARY when you need exact). <code>LENGTH</code> counts bytes, <code>CHAR_LENGTH</code> counts characters. <code>'12abc' + 1</code> is 13 with a warning. <b>DATETIME</b> has no time zone; <b>TIMESTAMP</b> is stored in UTC, converted by the session time zone, and ends in 2038. Date ranges: use <code>d &gt;= '2026-03-01' AND d &lt; '2026-04-01'</code>, not BETWEEN with an end date (it means midnight). Month-end math: <code>DATE_ADD('2026-01-31', INTERVAL 1 MONTH)</code> is 2026-02-28. Numbers stored as text sort wrongly ('10' before '9'). <button class=\"b try\" data-q=\"SELECT name, LENGTH(name), CHAR_LENGTH(name) FROM employees LIMIT 3\">LENGTH vs CHAR_LENGTH</button> <button class=\"b try\" data-q=\"SELECT name FROM employees WHERE name LIKE 'a%'\">LIKE ignores case</button>"
+    },
+    {
+      "s": "learn",
+      "t": "96. Edge cases: numbers",
+      "b": "<code>/</code> returns a decimal, <code>DIV</code> is integer division. Division by zero gives NULL (or an error in strict DML). FLOAT cannot store 0.1 exactly, use DECIMAL for money. Exact values round half away from zero (<code>ROUND(2.5)</code> is 3), floats may differ. UNSIGNED columns error when a subtraction goes below zero. Overflow errors in strict mode and silently clips otherwise. AUTO_INCREMENT leaves gaps after rollbacks and failed inserts, so never treat ids as a gapless counter. <button class=\"b try\" data-q=\"SELECT salary / 7 AS raw, ROUND(salary / 7, 2) AS rounded FROM employees WHERE id &lt;= 3\">Division and rounding</button>"
+    },
+    {
+      "s": "learn",
+      "t": "97. Edge cases: INSERT, UPDATE, DELETE",
+      "b": "<b>INSERT IGNORE</b> hides errors (dangerous). <b>REPLACE INTO</b> is delete plus insert: a new auto id, and it can cascade deletes through foreign keys. <b>ON DUPLICATE KEY UPDATE</b> with several unique keys acts on the first key that clashes. In <code>UPDATE t SET a = a + 1, b = a</code> MySQL uses the new value of a for b. Affected rows counts only rows that really changed. <b>TRUNCATE</b> cannot be rolled back and resets AUTO_INCREMENT. Multi-table forms: <code>UPDATE a JOIN b ON ... SET a.x = b.y</code> and <code>DELETE a FROM a JOIN b ON ...</code>."
+    },
+    {
+      "s": "learn",
+      "t": "98. Edge cases: sorting and pagination",
+      "b": "Rows with equal sort values come back in any order, so add a unique tie-breaker: <code>ORDER BY created_at DESC, id DESC</code>. <code>LIMIT</code> without ORDER BY returns arbitrary rows. With OFFSET paging, new rows shift pages (duplicates or skipped rows). Keyset on two columns: <code>WHERE (created_at, id) &lt; (?, ?) ORDER BY created_at DESC, id DESC LIMIT 20</code>. <code>ORDER BY RAND()</code> sorts the whole table: avoid it on big data. <button class=\"b try\" data-q=\"SELECT name, city FROM employees ORDER BY city, name LIMIT 4\">Tie-breaker</button> <button class=\"b try\" data-q=\"SELECT name FROM employees ORDER BY id LIMIT 3 OFFSET 3\">Page 2</button>"
+    },
+    {
+      "s": "learn",
+      "t": "99. SQL modes and strictness",
+      "b": "<code>SELECT @@sql_mode;</code> shows the rules. <b>STRICT_TRANS_TABLES</b>: bad data is an error instead of being silently cut or changed. <b>ONLY_FULL_GROUP_BY</b>, <b>NO_ZERO_DATE</b>, <b>ERROR_FOR_DIVISION_BY_ZERO</b> are also common. In non-strict mode a too-long string is silently truncated. Keep the same sql_mode in development, staging and production, or code that works locally fails in production."
+    },
+    {
+      "s": "learn",
+      "t": "100. Cheat sheet: SQL at a glance",
+      "b": "<span class=part>Quick reference</span><pre>SELECT [DISTINCT] columns\nFROM table [JOIN other ON condition]\n[WHERE row filter]\n[GROUP BY columns] [HAVING group filter]\n[ORDER BY columns] [LIMIT n OFFSET m]</pre><b>Study path:</b> basics, filtering, grouping, joins, subqueries, design, indexes, transactions, production. <b>Daily habits:</b> think in execution order (FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT), check NULLs, check row counts after every join, read EXPLAIN before and after tuning, test UPDATE and DELETE with a SELECT first. <button class=\"b try\" data-q=\"SELECT dept_id, COUNT(*) AS total, AVG(salary) AS avg_sal FROM employees WHERE salary > 55000 GROUP BY dept_id HAVING COUNT(*) > 1 ORDER BY avg_sal DESC LIMIT 2\">Run a full query</button>"
+    },
+    {
+      "s": "tips",
+      "t": "NULL handling",
+      "b": "<code>NULL = NULL</code> is not true. Use <code>IS NULL</code>. <code>COUNT(col)</code> skips NULLs, <code>COUNT(*)</code> does not. <code>NOT IN</code> with a NULL in the list returns nothing, so use <code>NOT EXISTS</code>. Use <code>COALESCE(x,0)</code> for defaults.<button class=\"b try\" data-q=\"SELECT COUNT(*), COUNT(dept_id) FROM employees\">Try it</button>"
+    },
+    {
+      "s": "tips",
+      "t": "Fast pagination",
+      "b": "<code>LIMIT 20 OFFSET 100000</code> reads and throws away 100000 rows. Better: keyset paging, <code>WHERE id &gt; last_seen_id ORDER BY id LIMIT 20</code>. Avoid when the sort column is not unique or the user needs random page jumps."
+    },
+    {
+      "s": "tips",
+      "t": "Index-friendly WHERE",
+      "b": "<code>WHERE YEAR(created)=2026</code> cannot use an index on <code>created</code>. Write <code>WHERE created &gt;= '2026-01-01' AND created &lt; '2027-01-01'</code>. Same for <code>LIKE '%abc'</code> (leading wildcard = full scan)."
+    },
+    {
+      "s": "tips",
+      "t": "Common mistakes",
+      "b": "<code>SELECT *</code> in production (extra data, breaks covering indexes). UPDATE/DELETE without WHERE. Putting filters on the right table of a LEFT JOIN in WHERE (it turns the join into INNER; put it in ON). Using HAVING for filters that belong in WHERE (slower)."
+    },
+    {
+      "s": "tips",
+      "t": "Tricky: WHERE vs HAVING",
+      "b": "WHERE filters rows before grouping, HAVING filters groups after. Use WHERE whenever the condition does not need an aggregate.<button class=\"b try\" data-q=\"SELECT dept_id, COUNT(*) FROM employees WHERE COUNT(*) > 1 GROUP BY dept_id\">See the error</button>"
+    },
+    {
+      "s": "interview",
+      "t": "DELETE vs TRUNCATE vs DROP?",
+      "b": "DELETE removes chosen rows (DML, can rollback, fires triggers). TRUNCATE empties the table fast and resets AUTO_INCREMENT (DDL, no rollback). DROP removes the table itself.<br><i>Follow-up: which is faster for a full wipe? TRUNCATE.</i>"
+    },
+    {
+      "s": "interview",
+      "t": "Second highest salary?",
+      "b": "<pre>SELECT MAX(salary) FROM employees\nWHERE salary &lt; (SELECT MAX(salary) FROM employees);</pre>Or <code>DENSE_RANK()</code> for the Nth. <i>Follow-up: what about ties? DENSE_RANK handles them.</i>"
+    },
+    {
+      "s": "interview",
+      "t": "Output question: COUNT(*) vs COUNT(dept_id)",
+      "b": "With 8 employees where one has dept_id NULL: <code>COUNT(*)</code> = 8, <code>COUNT(dept_id)</code> = 7.<button class=\"b try\" data-q=\"SELECT COUNT(*), COUNT(dept_id) FROM employees\">Verify</button>"
+    },
+    {
+      "s": "interview",
+      "t": "Clustered vs non-clustered index?",
+      "b": "In InnoDB the table data is stored in the primary key B-tree (clustered). Other indexes store the key plus the primary key value, so a lookup may need a second jump. Short primary keys keep all indexes smaller."
+    },
+    {
+      "s": "interview",
+      "t": "What is a deadlock and how to prevent it?",
+      "b": "Two transactions hold locks the other needs. Prevent: same lock order, short transactions, proper indexes (fewer locked rows). Handle: catch error 1213 and retry."
+    },
+    {
+      "s": "interview",
+      "t": "Scenario: a report query takes 30 s",
+      "b": "Run EXPLAIN, look for <code>type=ALL</code> and a big <code>rows</code>. Add or fix an index, remove functions on indexed columns, select fewer columns, avoid OFFSET paging, and consider a summary table for heavy aggregates."
+    },
+    {
+      "s": "tips",
+      "t": "Composite index: column order matters",
+      "b": "An index on <code>(city, salary)</code> is like a phone book sorted by city, then by salary inside each city. It helps <code>city=...</code> and <code>city=... AND salary&gt;...</code>, but not <code>salary</code> alone (leftmost prefix rule). Put equality columns first, the range column last. Avoid when the first column is rarely used in filters."
+    },
+    {
+      "s": "tips",
+      "t": "Covering index",
+      "b": "If an index holds every column the query needs, MySQL never touches the table (EXPLAIN shows <code>Using index</code>). Like reading the book index only, without opening the pages. Use it for hot, narrow queries. Avoid stuffing many columns into one index: writes get slower."
+    },
+    {
+      "s": "tips",
+      "t": "EXISTS instead of IN for big lists",
+      "b": "<code>WHERE EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id)</code> can stop at the first match. Modern MySQL often optimizes both the same, so check with EXPLAIN. <code>NOT EXISTS</code> is also safer than <code>NOT IN</code> when NULLs are possible."
+    },
+    {
+      "s": "tips",
+      "t": "Anti-join: rows with no match",
+      "b": "To find parents without children, use LEFT JOIN plus IS NULL. Simple and index friendly. <button class=\"b try\" data-q=\"SELECT d.name FROM departments d LEFT JOIN employees e ON e.dept_id = d.id WHERE e.id IS NULL\">Try it</button>"
+    },
+    {
+      "s": "tips",
+      "t": "Type mismatch kills indexes",
+      "b": "If <code>phone</code> is VARCHAR and you write <code>WHERE phone = 98765</code>, MySQL converts every row to a number, so the index is skipped. Write <code>WHERE phone = '98765'</code>. Same for mismatched character sets in JOINs."
+    },
+    {
+      "s": "tips",
+      "t": "UNION vs UNION ALL",
+      "b": "UNION removes duplicates (extra sort or temp table). UNION ALL just stacks results and is faster. Use UNION ALL unless you really need de-duplication."
+    },
+    {
+      "s": "tips",
+      "t": "COUNT(*), COUNT(1), COUNT(col)",
+      "b": "<code>COUNT(*)</code> and <code>COUNT(1)</code> are the same: count rows. <code>COUNT(col)</code> skips NULLs. <code>COUNT(DISTINCT col)</code> counts unique non-NULL values. Do not believe the myth that COUNT(1) is faster."
+    },
+    {
+      "s": "tips",
+      "t": "EXPLAIN ANALYZE (MySQL 8.0.18+)",
+      "b": "Plain EXPLAIN shows a guess. <code>EXPLAIN ANALYZE</code> actually runs the query and shows real time and real row counts per step. A big gap between estimate and actual means stale statistics (run <code>ANALYZE TABLE</code>). Do not use it on a heavy DELETE or UPDATE in production, it executes them."
+    },
+    {
+      "s": "tips",
+      "t": "Insert many rows in one statement",
+      "b": "<code>INSERT INTO t (a,b) VALUES (1,2),(3,4),(5,6);</code> is much faster than three separate INSERTs (fewer round trips, one commit). Like carrying all groceries in one trip. Keep batches around 500 to 5000 rows."
+    },
+    {
+      "s": "tips",
+      "t": "Upsert with ON DUPLICATE KEY UPDATE",
+      "b": "<code>INSERT INTO stats (id, hits) VALUES (1,1) ON DUPLICATE KEY UPDATE hits = hits + 1;</code> inserts, or updates if the key exists. It is atomic, so no race between SELECT and INSERT. Needs a PRIMARY or UNIQUE key."
+    },
+    {
+      "s": "tips",
+      "t": "OR on different columns",
+      "b": "<code>WHERE a = 1 OR b = 2</code> may not use indexes well. Rewrite as two queries joined with UNION ALL (add a condition to avoid duplicates), each using its own index. Check with EXPLAIN, MySQL sometimes merges indexes itself."
+    },
+    {
+      "s": "tips",
+      "t": "Choose the right data types",
+      "b": "Use INT (BIGINT only when needed), DECIMAL(10,2) for money (never FLOAT, it rounds badly), DATETIME or TIMESTAMP for time, and the smallest type that fits. Smaller types mean smaller indexes and faster queries. Use <code>utf8mb4</code>, not <code>utf8</code> (MySQL utf8 is only 3 bytes and breaks emoji)."
+    },
+    {
+      "s": "tips",
+      "t": "Delete big data in batches",
+      "b": "<code>DELETE FROM logs WHERE created &lt; '2025-01-01' LIMIT 5000;</code> repeated in a loop. One huge delete holds locks for a long time and bloats the undo log. Avoid when you must delete everything in one atomic step."
+    },
+    {
+      "s": "tips",
+      "t": "Test UPDATE/DELETE with SELECT first",
+      "b": "Change the verb to SELECT with the same WHERE, check the rows, then run the real statement inside a transaction. In the mysql client, <code>--safe-updates</code> blocks UPDATE/DELETE without a key in WHERE. A seatbelt, not a replacement for care."
+    },
+    {
+      "s": "tips",
+      "t": "ORDER BY + LIMIT can use an index",
+      "b": "If an index matches the ORDER BY, MySQL reads rows already sorted and stops after LIMIT rows. Otherwise you see <code>Using filesort</code> over all matching rows. Match the sort columns and direction to the index."
+    },
+    {
+      "s": "tips",
+      "t": "Do not index everything",
+      "b": "An index on a low-selectivity column (like gender, 2 values) rarely helps: MySQL reads half the table anyway. Every index also slows INSERT, UPDATE and DELETE and uses disk. Index columns used in WHERE, JOIN and ORDER BY that have many distinct values."
+    },
+    {
+      "s": "tips",
+      "t": "Aliases in GROUP BY and HAVING",
+      "b": "MySQL (not standard SQL) lets you write <code>GROUP BY yr</code> or <code>HAVING total &gt; 5</code> using a SELECT alias. Handy, but other databases reject it, so avoid it in code you may port."
+    },
+    {
+      "s": "tips",
+      "t": "LEFT JOIN: filter in ON or WHERE?",
+      "b": "A condition on the right table in WHERE removes the NULL rows, so your LEFT JOIN becomes an INNER JOIN. Put it in ON to keep unmatched left rows. <button class=\"b try\" data-q=\"SELECT d.name, e.name FROM departments d LEFT JOIN employees e ON e.dept_id = d.id AND e.city = 'Pune'\">Condition in ON</button> <button class=\"b try\" data-q=\"SELECT d.name, e.name FROM departments d LEFT JOIN employees e ON e.dept_id = d.id WHERE e.city = 'Pune'\">Condition in WHERE</button>"
+    },
+    {
+      "s": "tips",
+      "t": "Functional index for function filters",
+      "b": "MySQL 8.0.13+ can index an expression: <code>CREATE INDEX idx_lower ON users ((LOWER(email)));</code>, so <code>WHERE LOWER(email)='a@b.com'</code> can use it. Older versions: use a generated column and index that."
+    },
+    {
+      "s": "tips",
+      "t": "Job queues: FOR UPDATE SKIP LOCKED",
+      "b": "<code>SELECT id FROM jobs WHERE status='new' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED;</code> lets many workers pick different jobs without waiting on each other (MySQL 8.0+). Use it inside a transaction. Avoid it when strict ordering is required."
+    },
+    {
+      "s": "tips",
+      "t": "Find slow queries first",
+      "b": "Turn on the slow query log (<code>slow_query_log=1</code>, <code>long_query_time=1</code>) and read it with <code>mysqldumpslow</code> or pt-query-digest. Fix the query that costs the most total time, not the one that looks ugly."
+    },
+    {
+      "s": "interview",
+      "t": "What is normalization?",
+      "b": "Organizing tables to avoid repeated data. <b>1NF</b>: one value per cell. <b>2NF</b>: no column depends on only part of a composite key. <b>3NF</b>: no column depends on a non-key column. Example: store the department name once in <code>departments</code>, not on every employee row.<br><i>Follow-up: when to denormalize? For read-heavy reports, to avoid many joins.</i>"
+    },
+    {
+      "s": "interview",
+      "t": "PRIMARY KEY vs UNIQUE KEY",
+      "b": "Primary key: one per table, never NULL, defines InnoDB row order. Unique key: many per table, and it allows NULL. <i>Follow-up: can a table have no primary key? Yes, but InnoDB then makes a hidden one. Better to define it.</i>"
+    },
+    {
+      "s": "interview",
+      "t": "INNER JOIN vs LEFT JOIN",
+      "b": "INNER keeps only matched pairs. LEFT keeps all left rows and fills NULL when there is no match. <button class=\"b try\" data-q=\"SELECT e.name, d.name FROM employees e JOIN departments d ON e.dept_id = d.id\">INNER</button> <button class=\"b try\" data-q=\"SELECT e.name, d.name FROM employees e LEFT JOIN departments d ON e.dept_id = d.id\">LEFT</button><br><i>Follow-up: how to find unmatched rows? LEFT JOIN + IS NULL.</i>"
+    },
+    {
+      "s": "interview",
+      "t": "UNION vs UNION ALL",
+      "b": "UNION removes duplicate rows, UNION ALL keeps them and is faster. Both need the same number of columns and compatible types."
+    },
+    {
+      "s": "interview",
+      "t": "What does ACID mean?",
+      "b": "<b>Atomicity</b>: all or nothing. <b>Consistency</b>: rules (keys, constraints) always hold. <b>Isolation</b>: transactions do not see each other half-done. <b>Durability</b>: committed data survives a crash (redo log). Analogy: a bank transfer either moves the money fully or not at all."
+    },
+    {
+      "s": "interview",
+      "t": "Isolation levels and read problems",
+      "b": "<b>Dirty read</b>: see uncommitted data. <b>Non-repeatable read</b>: the same row read twice gives different values. <b>Phantom</b>: the same query returns new rows. READ UNCOMMITTED allows all three; READ COMMITTED stops dirty reads; REPEATABLE READ (InnoDB default) also stops non-repeatable reads and, with next-key locks, most phantoms; SERIALIZABLE stops all."
+    },
+    {
+      "s": "interview",
+      "t": "InnoDB vs MyISAM",
+      "b": "InnoDB: transactions, row-level locks, foreign keys, crash recovery (the default). MyISAM: no transactions, table-level locks, no foreign keys, old. Use InnoDB almost always."
+    },
+    {
+      "s": "interview",
+      "t": "CHAR vs VARCHAR",
+      "b": "CHAR(n) is fixed length (padded), good for codes like country 'IN'. VARCHAR(n) stores only the needed bytes plus a length. Use VARCHAR for names and emails."
+    },
+    {
+      "s": "interview",
+      "t": "Find duplicates and remove them",
+      "b": "Find: <code>SELECT email, COUNT(*) FROM users GROUP BY email HAVING COUNT(*) &gt; 1;</code><br>Delete extras, keep the lowest id: <code>DELETE u1 FROM users u1 JOIN users u2 ON u1.email = u2.email AND u1.id &gt; u2.id;</code> <button class=\"b try\" data-q=\"SELECT city, COUNT(*) FROM employees GROUP BY city HAVING COUNT(*) > 1\">Try on cities</button>"
+    },
+    {
+      "s": "interview",
+      "t": "Nth highest salary",
+      "b": "3rd highest: <code>SELECT DISTINCT salary FROM employees ORDER BY salary DESC LIMIT 1 OFFSET 2;</code> (OFFSET = N-1). Or use <code>DENSE_RANK() OVER (ORDER BY salary DESC)</code> and filter rank = N. <button class=\"b try\" data-q=\"SELECT DISTINCT salary FROM employees ORDER BY salary DESC LIMIT 1 OFFSET 2\">Try it</button>"
+    },
+    {
+      "s": "interview",
+      "t": "Employees earning more than their manager",
+      "b": "Self join. Two aliases of one table: e is the employee row, m is the manager row. <button class=\"b try\" data-q=\"SELECT e.name, e.salary, m.salary FROM employees e JOIN employees m ON e.manager_id = m.id WHERE e.salary > m.salary\">Try it</button>"
+    },
+    {
+      "s": "interview",
+      "t": "Output: NOT IN with a NULL",
+      "b": "<code>SELECT * FROM a WHERE x NOT IN (1, NULL);</code> returns <b>no rows</b>. For any x, <code>x &lt;&gt; NULL</code> is unknown, not true, so the whole condition never becomes true. Fix: remove the NULLs or use NOT EXISTS."
+    },
+    {
+      "s": "interview",
+      "t": "Output: GROUP BY with NULL",
+      "b": "NULLs are grouped together as one group. In our data Sam has no department, so NULL appears as its own group. <button class=\"b try\" data-q=\"SELECT dept_id, COUNT(*) FROM employees GROUP BY dept_id\">Try it</button>"
+    },
+    {
+      "s": "interview",
+      "t": "Why does an alias fail in WHERE?",
+      "b": "<code>SELECT salary*12 AS yr FROM employees WHERE yr &gt; 100000</code> fails: WHERE runs before SELECT, so the alias does not exist yet. Repeat the expression, or use a derived table or CTE. ORDER BY runs after SELECT, so it can use the alias. <button class=\"b try\" data-q=\"SELECT name, salary * 12 AS yr FROM employees WHERE yr > 100000\">See the error</button>"
+    },
+    {
+      "s": "interview",
+      "t": "ROW_NUMBER vs RANK vs DENSE_RANK",
+      "b": "For salaries 100, 100, 90: ROW_NUMBER = 1,2,3 (always unique). RANK = 1,1,3 (gap after a tie). DENSE_RANK = 1,1,2 (no gap). Use DENSE_RANK for Nth highest with ties."
+    },
+    {
+      "s": "interview",
+      "t": "View vs materialized view",
+      "b": "A view is a saved SELECT, run each time you query it. A materialized view stores the result physically. MySQL has no native materialized views; build a summary table and refresh it with an event or a job."
+    },
+    {
+      "s": "interview",
+      "t": "Procedure vs function vs trigger",
+      "b": "Procedure: called with CALL, can change data and return result sets. Function: used inside a SELECT, returns one value. Trigger: fires automatically on INSERT, UPDATE or DELETE (for example audit logs). Triggers hide logic, so use them sparingly."
+    },
+    {
+      "s": "interview",
+      "t": "How to read EXPLAIN output",
+      "b": "<b>type</b>: ALL (full scan, bad), index, range, ref, eq_ref, const (best). <b>key</b>: index chosen. <b>rows</b>: estimated rows to examine. <b>Extra</b>: <code>Using filesort</code> and <code>Using temporary</code> are warning signs; <code>Using index</code> means a covering index."
+    },
+    {
+      "s": "interview",
+      "t": "Why not index every column?",
+      "b": "Each index must be updated on every write, uses disk and memory, and the optimizer may pick a worse one. Index for real query patterns.<br><i>Follow-up: what is a B-tree? A balanced sorted tree, so a lookup needs only a few page reads even for millions of rows.</i>"
+    },
+    {
+      "s": "interview",
+      "t": "AUTO_INCREMENT vs UUID as primary key",
+      "b": "AUTO_INCREMENT: small and ordered, so inserts append to the end of the tree (fast). Random UUIDv4: 16 bytes, inserts land everywhere (page splits, bigger secondary indexes). If you need global ids, use time-ordered UUIDs (v7) stored as BINARY(16)."
+    },
+    {
+      "s": "interview",
+      "t": "Scenario: transfer money safely",
+      "b": "<pre>START TRANSACTION;\nSELECT balance FROM acc WHERE id = 1 FOR UPDATE;\nUPDATE acc SET balance = balance - 500 WHERE id = 1;\nUPDATE acc SET balance = balance + 500 WHERE id = 2;\nCOMMIT;</pre>FOR UPDATE locks the row so nobody else changes it. On any error, ROLLBACK. Always touch accounts in the same order (lowest id first) to avoid deadlocks."
+    },
+    {
+      "s": "interview",
+      "t": "Scenario: lost update on a counter",
+      "b": "Two users read likes = 10 and both write 11, so one like is lost. Fix it inside the database, atomically: <code>UPDATE posts SET likes = likes + 1 WHERE id = 5;</code> or lock the row first with SELECT ... FOR UPDATE."
+    },
+    {
+      "s": "interview",
+      "t": "Scenario: page 5000 is slow",
+      "b": "OFFSET 100000 scans and drops 100000 rows. Use keyset pagination: <code>WHERE id &gt; :last_id ORDER BY id LIMIT 20</code>. If users must jump to random pages, use a deferred join: fetch the ids first with a covering index, then join back to the table."
+    }
+  ],
+  "CH": [
+    {
+      "l": "Beginner",
+      "t": "All employees",
+      "p": "Show every column of every employee.",
+      "sol": "SELECT * FROM employees"
+    },
+    {
+      "l": "Beginner",
+      "t": "Names and cities",
+      "p": "Show only name and city.",
+      "sol": "SELECT name, city FROM employees"
+    },
+    {
+      "l": "Beginner",
+      "t": "Mumbai staff",
+      "p": "Names of employees living in Mumbai.",
+      "sol": "SELECT name FROM employees WHERE city = 'Mumbai'"
+    },
+    {
+      "l": "Beginner",
+      "t": "High salary",
+      "p": "Name and salary of people earning more than 80000.",
+      "sol": "SELECT name, salary FROM employees WHERE salary > 80000"
+    },
+    {
+      "l": "Beginner",
+      "t": "Richest first",
+      "p": "Name and salary, highest salary first.",
+      "sol": "SELECT name, salary FROM employees ORDER BY salary DESC"
+    },
+    {
+      "l": "Beginner",
+      "t": "Three lowest paid",
+      "p": "Name and salary of the 3 lowest paid employees.",
+      "sol": "SELECT name, salary FROM employees ORDER BY salary ASC LIMIT 3"
+    },
+    {
+      "l": "Beginner",
+      "t": "Unique cities",
+      "p": "List each city once.",
+      "sol": "SELECT DISTINCT city FROM employees"
+    },
+    {
+      "l": "Beginner",
+      "t": "Sales team",
+      "p": "Names of employees whose dept_id is 2.",
+      "sol": "SELECT name FROM employees WHERE dept_id = 2"
+    },
+    {
+      "l": "Beginner",
+      "t": "Cheap in Mumbai",
+      "p": "Names in Mumbai earning less than 100000.",
+      "sol": "SELECT name FROM employees WHERE city = 'Mumbai' AND salary < 100000"
+    },
+    {
+      "l": "Beginner",
+      "t": "Pune or Delhi",
+      "p": "Names of employees in Pune or Delhi (use OR).",
+      "sol": "SELECT name FROM employees WHERE city = 'Pune' OR city = 'Delhi'"
+    },
+    {
+      "l": "Beginner",
+      "t": "Starts with A",
+      "p": "Names that start with the letter A.",
+      "sol": "SELECT name FROM employees WHERE name LIKE 'A%'"
+    },
+    {
+      "l": "Beginner",
+      "t": "Contains an a",
+      "p": "Names that contain the letter a anywhere.",
+      "sol": "SELECT name FROM employees WHERE name LIKE '%a%'"
+    },
+    {
+      "l": "Beginner",
+      "t": "Salary range",
+      "p": "Names earning between 60000 and 90000.",
+      "sol": "SELECT name FROM employees WHERE salary BETWEEN 60000 AND 90000"
+    },
+    {
+      "l": "Beginner",
+      "t": "City list",
+      "p": "Names of employees in Pune or Delhi, using IN.",
+      "sol": "SELECT name FROM employees WHERE city IN ('Pune','Delhi')"
+    },
+    {
+      "l": "Beginner",
+      "t": "No department",
+      "p": "Names of employees with no department.",
+      "sol": "SELECT name FROM employees WHERE dept_id IS NULL"
+    },
+    {
+      "l": "Beginner",
+      "t": "Has a manager",
+      "p": "Names of employees who have a manager.",
+      "sol": "SELECT name FROM employees WHERE manager_id IS NOT NULL"
+    },
+    {
+      "l": "Beginner",
+      "t": "Headcount",
+      "p": "How many employees are there?",
+      "sol": "SELECT COUNT(*) FROM employees"
+    },
+    {
+      "l": "Beginner",
+      "t": "Top salary",
+      "p": "The highest salary.",
+      "sol": "SELECT MAX(salary) FROM employees"
+    },
+    {
+      "l": "Beginner",
+      "t": "Yearly pay",
+      "p": "Name and salary times 12 as yearly.",
+      "sol": "SELECT name, salary * 12 AS yearly FROM employees"
+    },
+    {
+      "l": "Beginner",
+      "t": "Not Mumbai",
+      "p": "Names of employees who do not live in Mumbai.",
+      "sol": "SELECT name FROM employees WHERE city <> 'Mumbai'"
+    },
+    {
+      "l": "Intermediate",
+      "t": "People per city",
+      "p": "Each city with its employee count.",
+      "sol": "SELECT city, COUNT(*) FROM employees GROUP BY city"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Average pay",
+      "p": "The average salary of all employees.",
+      "sol": "SELECT AVG(salary) FROM employees"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Payroll per dept",
+      "p": "dept_id and total salary for each dept_id.",
+      "sol": "SELECT dept_id, SUM(salary) FROM employees GROUP BY dept_id"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Teams over one",
+      "p": "dept_id of departments with more than 1 employee.",
+      "sol": "SELECT dept_id FROM employees GROUP BY dept_id HAVING COUNT(*) > 1"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Employee and dept",
+      "p": "Employee name with department name (inner join).",
+      "sol": "SELECT e.name, d.name FROM employees e JOIN departments d ON e.dept_id = d.id"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Keep everyone",
+      "p": "Employee name with department name, keep employees without a department.",
+      "sol": "SELECT e.name, d.name FROM employees e LEFT JOIN departments d ON e.dept_id = d.id"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Empty departments",
+      "p": "Names of departments with no employees.",
+      "sol": "SELECT d.name FROM departments d LEFT JOIN employees e ON e.dept_id = d.id WHERE e.id IS NULL"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Avg pay by dept name",
+      "p": "Department name and average salary.",
+      "sol": "SELECT d.name, AVG(e.salary) FROM employees e JOIN departments d ON e.dept_id = d.id GROUP BY d.name"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Biggest team first",
+      "p": "Department name and headcount, largest first.",
+      "sol": "SELECT d.name, COUNT(*) FROM employees e JOIN departments d ON e.dept_id = d.id GROUP BY d.name ORDER BY COUNT(*) DESC"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Engineers",
+      "p": "Names of employees in the Engineering department.",
+      "sol": "SELECT e.name FROM employees e JOIN departments d ON e.dept_id = d.id WHERE d.name = 'Engineering'"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Max per dept",
+      "p": "dept_id and highest salary in it.",
+      "sol": "SELECT dept_id, MAX(salary) FROM employees GROUP BY dept_id"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Rich cities",
+      "p": "Cities whose average salary is above 70000.",
+      "sol": "SELECT city FROM employees GROUP BY city HAVING AVG(salary) > 70000"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Min and max",
+      "p": "dept_id with min and max salary.",
+      "sol": "SELECT dept_id, MIN(salary), MAX(salary) FROM employees GROUP BY dept_id"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Who is my boss",
+      "p": "Employee name and manager name, keep people with no manager.",
+      "sol": "SELECT e.name, m.name FROM employees e LEFT JOIN employees m ON e.manager_id = m.id"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Team sizes",
+      "p": "Manager name and number of direct reports.",
+      "sol": "SELECT m.name, COUNT(*) FROM employees e JOIN employees m ON e.manager_id = m.id GROUP BY m.name"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Projects and depts",
+      "p": "Project title with its department name.",
+      "sol": "SELECT p.title, d.name FROM projects p JOIN departments d ON p.dept_id = d.id"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Budget per dept",
+      "p": "Department name and total project budget.",
+      "sol": "SELECT d.name, SUM(p.budget) FROM departments d JOIN projects p ON p.dept_id = d.id GROUP BY d.name"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Top 2 in Mumbai",
+      "p": "Two highest paid people in Mumbai (name, salary).",
+      "sol": "SELECT name, salary FROM employees WHERE city = 'Mumbai' ORDER BY salary DESC LIMIT 2"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Projects per dept",
+      "p": "Every department name with its project count, including 0.",
+      "sol": "SELECT d.name, COUNT(p.id) FROM departments d LEFT JOIN projects p ON p.dept_id = d.id GROUP BY d.name"
+    },
+    {
+      "l": "Intermediate",
+      "t": "Two sort keys",
+      "p": "Name, city, salary sorted by city, then salary highest first.",
+      "sol": "SELECT name, city, salary FROM employees ORDER BY city, salary DESC"
+    },
+    {
+      "l": "Advanced",
+      "t": "Big payrolls",
+      "p": "Department names whose total salary is above 150000.",
+      "sol": "SELECT d.name FROM employees e JOIN departments d ON e.dept_id = d.id GROUP BY d.name HAVING SUM(e.salary) > 150000"
+    },
+    {
+      "l": "Advanced",
+      "t": "Busy managers",
+      "p": "Names of managers with more than 1 direct report.",
+      "sol": "SELECT m.name FROM employees e JOIN employees m ON e.manager_id = m.id GROUP BY m.name HAVING COUNT(*) > 1"
+    },
+    {
+      "l": "Advanced",
+      "t": "Top-level with dept",
+      "p": "Names with no manager but with a department.",
+      "sol": "SELECT name FROM employees WHERE manager_id IS NULL AND dept_id IS NOT NULL"
+    },
+    {
+      "l": "Advanced",
+      "t": "Rich projects",
+      "p": "Department names whose projects add up to more than 400000.",
+      "sol": "SELECT d.name FROM departments d JOIN projects p ON p.dept_id = d.id GROUP BY d.name HAVING SUM(p.budget) > 400000"
+    },
+    {
+      "l": "Advanced",
+      "t": "Who works on what",
+      "p": "Employee name with project title, matched by department.",
+      "sol": "SELECT e.name, p.title FROM employees e JOIN projects p ON e.dept_id = p.dept_id"
+    },
+    {
+      "l": "Advanced",
+      "t": "Projects per person",
+      "p": "Employee name and how many projects their department has (only those with projects).",
+      "sol": "SELECT e.name, COUNT(*) FROM employees e JOIN projects p ON e.dept_id = p.dept_id GROUP BY e.name"
+    },
+    {
+      "l": "Advanced",
+      "t": "No projects",
+      "p": "Department names with no project.",
+      "sol": "SELECT d.name FROM departments d LEFT JOIN projects p ON p.dept_id = d.id WHERE p.id IS NULL"
+    },
+    {
+      "l": "Advanced",
+      "t": "Best 2 cities",
+      "p": "Top 2 cities by average salary (city, average).",
+      "sol": "SELECT city, AVG(salary) FROM employees GROUP BY city ORDER BY AVG(salary) DESC LIMIT 2"
+    },
+    {
+      "l": "Advanced",
+      "t": "Pay spread",
+      "p": "For each dept_id (not NULL), max salary minus min salary as spread.",
+      "sol": "SELECT dept_id, MAX(salary) - MIN(salary) AS spread FROM employees WHERE dept_id IS NOT NULL GROUP BY dept_id"
+    },
+    {
+      "l": "Advanced",
+      "t": "Team payroll",
+      "p": "Manager name and total salary of their direct reports.",
+      "sol": "SELECT m.name, SUM(e.salary) FROM employees e JOIN employees m ON e.manager_id = m.id GROUP BY m.name"
+    },
+    {
+      "l": "Advanced",
+      "t": "Close to the boss",
+      "p": "Employees who earn more than 90% of their manager's salary.",
+      "sol": "SELECT e.name FROM employees e JOIN employees m ON e.manager_id = m.id WHERE e.salary > m.salary * 0.9"
+    },
+    {
+      "l": "Advanced",
+      "t": "People and projects",
+      "p": "Departments that have both employees and projects.",
+      "sol": "SELECT d.name FROM departments d JOIN employees e ON e.dept_id = d.id JOIN projects p ON p.dept_id = d.id GROUP BY d.name"
+    },
+    {
+      "l": "Advanced",
+      "t": "Mixed filter",
+      "p": "Cities with at least 2 employees and average salary below 80000.",
+      "sol": "SELECT city FROM employees GROUP BY city HAVING COUNT(*) >= 2 AND AVG(salary) < 80000"
+    },
+    {
+      "l": "Advanced",
+      "t": "Top 3 paid",
+      "p": "Name, department name and salary of the 3 highest paid (inner join).",
+      "sol": "SELECT e.name, d.name, e.salary FROM employees e JOIN departments d ON e.dept_id = d.id ORDER BY e.salary DESC LIMIT 3"
+    },
+    {
+      "l": "Advanced",
+      "t": "Page 2",
+      "p": "Page 2 of employees (3 per page), ordered by id.",
+      "sol": "SELECT * FROM employees ORDER BY id LIMIT 3 OFFSET 3"
+    },
+    {
+      "l": "Advanced",
+      "t": "Who is a manager",
+      "p": "Names of people who manage someone, each once.",
+      "sol": "SELECT DISTINCT m.name FROM employees e JOIN employees m ON e.manager_id = m.id"
+    },
+    {
+      "l": "Advanced",
+      "t": "Headcount incl. zero",
+      "p": "Every department with employee count (0 allowed), largest first.",
+      "sol": "SELECT d.name, COUNT(e.id) FROM departments d LEFT JOIN employees e ON e.dept_id = d.id GROUP BY d.name ORDER BY COUNT(e.id) DESC"
+    },
+    {
+      "l": "Advanced",
+      "t": "Sales or HR",
+      "p": "Employee names in the Sales or HR departments.",
+      "sol": "SELECT e.name FROM employees e JOIN departments d ON e.dept_id = d.id WHERE d.name IN ('Sales','HR')"
+    },
+    {
+      "l": "Advanced",
+      "t": "Asha's team cost",
+      "p": "Total salary of people managed by Asha.",
+      "sol": "SELECT SUM(e.salary) FROM employees e JOIN employees m ON e.manager_id = m.id WHERE m.name = 'Asha'"
+    },
+    {
+      "l": "Advanced",
+      "t": "Average budget",
+      "p": "Department name and average project budget.",
+      "sol": "SELECT d.name, AVG(p.budget) FROM departments d JOIN projects p ON p.dept_id = d.id GROUP BY d.name"
+    },
+    {
+      "l": "Expert",
+      "t": "Join explosion",
+      "p": "Predict first: join departments, employees and projects, then count rows per department name. Why is the count big?",
+      "sol": "SELECT d.name, COUNT(*) FROM departments d JOIN employees e ON e.dept_id = d.id JOIN projects p ON p.dept_id = d.id GROUP BY d.name"
+    },
+    {
+      "l": "Expert",
+      "t": "Large budgets",
+      "p": "Departments whose total project budget is above 300000, with the total.",
+      "sol": "SELECT d.name, SUM(p.budget) FROM departments d JOIN projects p ON p.dept_id = d.id GROUP BY d.name HAVING SUM(p.budget) > 300000"
+    },
+    {
+      "l": "Expert",
+      "t": "Boss's department",
+      "p": "Employee name, manager name and the manager's department name.",
+      "sol": "SELECT e.name, m.name, d.name FROM employees e JOIN employees m ON e.manager_id = m.id JOIN departments d ON m.dept_id = d.id"
+    },
+    {
+      "l": "Expert",
+      "t": "Second highest",
+      "p": "The second highest distinct salary, using LIMIT and OFFSET.",
+      "sol": "SELECT DISTINCT salary FROM employees ORDER BY salary DESC LIMIT 1 OFFSET 1"
+    },
+    {
+      "l": "Expert",
+      "t": "Group by a test",
+      "p": "Count employees with and without a manager (group by manager_id IS NULL, call it no_manager).",
+      "sol": "SELECT manager_id IS NULL AS no_manager, COUNT(*) FROM employees GROUP BY manager_id IS NULL"
+    },
+    {
+      "l": "Expert",
+      "t": "Two group keys",
+      "p": "Employee count for each city and dept_id pair.",
+      "sol": "SELECT city, dept_id, COUNT(*) FROM employees GROUP BY city, dept_id"
+    },
+    {
+      "l": "Expert",
+      "t": "Big cities",
+      "p": "Cities with more than 2 employees and minimum salary at least 60000.",
+      "sol": "SELECT city FROM employees GROUP BY city HAVING COUNT(*) > 2 AND MIN(salary) >= 60000"
+    },
+    {
+      "l": "Expert",
+      "t": "Budget ranking",
+      "p": "Every department with project count and total budget, highest total first (HR has none).",
+      "sol": "SELECT d.name, COUNT(p.id), SUM(p.budget) FROM departments d LEFT JOIN projects p ON p.dept_id = d.id GROUP BY d.name ORDER BY SUM(p.budget) DESC"
+    },
+    {
+      "l": "Expert",
+      "t": "City pairs",
+      "p": "All pairs of different employees living in the same city (each pair once).",
+      "sol": "SELECT a.name, b.name FROM employees a JOIN employees b ON a.city = b.city WHERE a.id < b.id"
+    },
+    {
+      "l": "Expert",
+      "t": "Same boss",
+      "p": "Pairs of employees with the same manager (each pair once, manager must exist).",
+      "sol": "SELECT a.name, b.name FROM employees a JOIN employees b ON a.manager_id = b.manager_id WHERE a.id < b.id AND a.manager_id IS NOT NULL"
+    },
+    {
+      "l": "Expert",
+      "t": "Beats someone in Sales",
+      "p": "Employees who earn more than at least one Sales employee, each once.",
+      "sol": "SELECT DISTINCT a.name FROM employees a JOIN employees b ON a.salary > b.salary WHERE b.dept_id = 2"
+    },
+    {
+      "l": "Expert",
+      "t": "Top 2 payrolls",
+      "p": "Top 2 departments by total salary (name, total).",
+      "sol": "SELECT d.name, SUM(e.salary) FROM employees e JOIN departments d ON e.dept_id = d.id GROUP BY d.name ORDER BY SUM(e.salary) DESC LIMIT 2"
+    },
+    {
+      "l": "Expert",
+      "t": "Best average",
+      "p": "The single department name with the highest average salary.",
+      "sol": "SELECT d.name FROM employees e JOIN departments d ON e.dept_id = d.id GROUP BY d.name ORDER BY AVG(e.salary) DESC LIMIT 1"
+    },
+    {
+      "l": "Expert",
+      "t": "Big-project staff",
+      "p": "Employees whose department has a project with budget above 250000, each once.",
+      "sol": "SELECT DISTINCT e.name FROM employees e JOIN projects p ON p.dept_id = e.dept_id WHERE p.budget > 250000"
+    },
+    {
+      "l": "Expert",
+      "t": "Managers by average",
+      "p": "Managers with more than 1 report, with their reports' average salary, highest first.",
+      "sol": "SELECT m.name, AVG(e.salary) FROM employees e JOIN employees m ON e.manager_id = m.id GROUP BY m.name HAVING COUNT(*) > 1 ORDER BY AVG(e.salary) DESC"
+    },
+    {
+      "l": "Expert",
+      "t": "Staff per project",
+      "p": "Each project title with the number of employees in its department (Atlas should show 0).",
+      "sol": "SELECT p.title, COUNT(e.id) FROM projects p LEFT JOIN employees e ON e.dept_id = p.dept_id GROUP BY p.title"
+    },
+    {
+      "l": "Expert",
+      "t": "Workload order",
+      "p": "Employee name with project count of their dept (0 allowed), highest count first, then name.",
+      "sol": "SELECT e.name, COUNT(p.id) FROM employees e LEFT JOIN projects p ON p.dept_id = e.dept_id GROUP BY e.name ORDER BY COUNT(p.id) DESC, e.name"
+    },
+    {
+      "l": "Expert",
+      "t": "Engineering cities",
+      "p": "Cities where Engineering employees live, each once.",
+      "sol": "SELECT DISTINCT e.city FROM employees e JOIN departments d ON e.dept_id = d.id WHERE d.name = 'Engineering'"
+    },
+    {
+      "l": "Expert",
+      "t": "Left join trap",
+      "p": "All departments with Pune employees (keep departments with none, show NULL). The Pune filter must go in ON, not WHERE.",
+      "sol": "SELECT d.name, e.name FROM departments d LEFT JOIN employees e ON e.dept_id = d.id AND e.city = 'Pune'"
+    },
+    {
+      "l": "Expert",
+      "t": "Share of budget",
+      "p": "Project title and its budget divided by 1000, largest first, top 3.",
+      "sol": "SELECT title, budget / 1000 AS k FROM projects ORDER BY k DESC LIMIT 3"
+    },
+    {
+      "l": "Find error",
+      "t": "Alias in WHERE",
+      "p": "Return name and yearly pay for people earning over 1,000,000 a year.",
+      "pre": "SELECT name, salary * 12 AS yr FROM employees WHERE yr > 1000000",
+      "sol": "SELECT name, salary * 12 AS yr FROM employees WHERE salary * 12 > 1000000",
+      "why": "WHERE runs before SELECT, so the alias yr does not exist yet. Repeat the expression."
+    },
+    {
+      "l": "Find error",
+      "t": "Aggregate in WHERE",
+      "p": "Show dept_id values that have more than 1 employee.",
+      "pre": "SELECT dept_id, COUNT(*) FROM employees WHERE COUNT(*) > 1 GROUP BY dept_id",
+      "sol": "SELECT dept_id, COUNT(*) FROM employees GROUP BY dept_id HAVING COUNT(*) > 1",
+      "why": "WHERE filters rows before groups exist. Conditions on aggregates belong in HAVING."
+    },
+    {
+      "l": "Find error",
+      "t": "Clause order",
+      "p": "Names of people earning more than 60000, highest first.",
+      "pre": "SELECT name FROM employees ORDER BY salary DESC WHERE salary > 60000",
+      "sol": "SELECT name FROM employees WHERE salary > 60000 ORDER BY salary DESC",
+      "why": "Clauses have a fixed order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT. The parser reads everything after FROM as the table part, so the error message mentions the table."
+    },
+    {
+      "l": "Find error",
+      "t": "Column typo",
+      "p": "List all names.",
+      "pre": "SELECT nme FROM employees",
+      "sol": "SELECT name FROM employees",
+      "why": "Unknown column. Read the error message first: it names the exact word MySQL could not find."
+    },
+    {
+      "l": "Find error",
+      "t": "Table typo",
+      "p": "List names and cities.",
+      "pre": "SELECT name, city FROM employe",
+      "sol": "SELECT name, city FROM employees",
+      "why": "The table name is misspelled. Check the table list in the Playground."
+    },
+    {
+      "l": "Find error",
+      "t": "Missing quotes",
+      "p": "Names of people living in Mumbai.",
+      "pre": "SELECT name FROM employees WHERE city = Mumbai",
+      "sol": "SELECT name FROM employees WHERE city = 'Mumbai'",
+      "why": "Text values need quotes. Without quotes MySQL thinks Mumbai is a column name."
+    },
+    {
+      "l": "Find error",
+      "t": "Missing comma",
+      "p": "Show name and salary.",
+      "pre": "SELECT name salary FROM employees",
+      "sol": "SELECT name, salary FROM employees",
+      "why": "Columns in the SELECT list are separated by commas."
+    },
+    {
+      "l": "Find error",
+      "t": "= instead of LIKE",
+      "p": "Names that start with A.",
+      "pre": "SELECT name FROM employees WHERE name = 'A%'",
+      "sol": "SELECT name FROM employees WHERE name LIKE 'A%'",
+      "why": "The = operator compares exactly, so % is just a character. Use LIKE for patterns."
+    },
+    {
+      "l": "Find error",
+      "t": "Wrong join column",
+      "p": "Employee names with their department names.",
+      "pre": "SELECT e.name, d.name FROM employees e JOIN departments d ON e.id = d.id",
+      "sol": "SELECT e.name, d.name FROM employees e JOIN departments d ON e.dept_id = d.id",
+      "why": "This runs without an error but pairs the wrong rows. Join a foreign key (dept_id) to the primary key it points to (id)."
+    },
+    {
+      "l": "Find error",
+      "t": "Missing ON",
+      "p": "Employee names with department names.",
+      "pre": "SELECT e.name, d.name FROM employees e JOIN departments d",
+      "sol": "SELECT e.name, d.name FROM employees e JOIN departments d ON e.dept_id = d.id",
+      "why": "A JOIN needs an ON condition, otherwise every employee pairs with every department."
+    },
+    {
+      "l": "Find error",
+      "t": "Filter kills LEFT JOIN",
+      "p": "Every department with its Pune employees. Departments with no Pune staff must still appear (NULL).",
+      "pre": "SELECT d.name, e.name FROM departments d LEFT JOIN employees e ON e.dept_id = d.id WHERE e.city = 'Pune'",
+      "sol": "SELECT d.name, e.name FROM departments d LEFT JOIN employees e ON e.dept_id = d.id AND e.city = 'Pune'",
+      "why": "WHERE removes the NULL rows that LEFT JOIN added, so it behaves like an INNER JOIN. Put the condition in ON."
+    },
+    {
+      "l": "Find error",
+      "t": "COUNT(*) after LEFT JOIN",
+      "p": "Department name and its number of employees. Marketing must show 0.",
+      "pre": "SELECT d.name, COUNT(*) FROM departments d LEFT JOIN employees e ON e.dept_id = d.id GROUP BY d.name",
+      "sol": "SELECT d.name, COUNT(e.id) FROM departments d LEFT JOIN employees e ON e.dept_id = d.id GROUP BY d.name",
+      "why": "Marketing has one joined row full of NULLs. COUNT(*) counts that row, COUNT(e.id) skips NULLs."
+    },
+    {
+      "l": "Find error",
+      "t": "Wrong sort direction",
+      "p": "The 3 highest paid employees (name, salary).",
+      "pre": "SELECT name, salary FROM employees ORDER BY salary ASC LIMIT 3",
+      "sol": "SELECT name, salary FROM employees ORDER BY salary DESC LIMIT 3",
+      "why": "ASC sorts small to large, so LIMIT 3 gave the 3 lowest. LIMIT runs last, after ORDER BY."
+    },
+    {
+      "l": "Find error",
+      "t": "AND / OR precedence",
+      "p": "Names of people in Pune or Delhi who earn more than 60000.",
+      "pre": "SELECT name FROM employees WHERE city = 'Pune' OR city = 'Delhi' AND salary > 60000",
+      "sol": "SELECT name FROM employees WHERE (city = 'Pune' OR city = 'Delhi') AND salary > 60000",
+      "why": "AND is evaluated before OR, so the salary test only applied to Delhi. Use parentheses."
+    },
+    {
+      "l": "Find error",
+      "t": "Missing GROUP BY",
+      "p": "Employee count for each city.",
+      "pre": "SELECT city, COUNT(*) FROM employees",
+      "sol": "SELECT city, COUNT(*) FROM employees GROUP BY city",
+      "why": "Without GROUP BY all rows become one group, and city is picked from an arbitrary row. Real MySQL (ONLY_FULL_GROUP_BY) rejects it."
+    },
+    {
+      "l": "Predict",
+      "t": "Count one dept",
+      "sql": "SELECT COUNT(*) FROM employees WHERE dept_id = 1",
+      "sol": "SELECT COUNT(*) FROM employees WHERE dept_id = 1",
+      "k": "v",
+      "q": "What single value does it return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "COUNT skips NULL",
+      "sql": "SELECT COUNT(dept_id) FROM employees",
+      "sol": "SELECT COUNT(dept_id) FROM employees",
+      "k": "v",
+      "q": "What single value does it return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Distinct cities",
+      "sql": "SELECT DISTINCT city FROM employees",
+      "sol": "SELECT DISTINCT city FROM employees",
+      "k": "rows",
+      "q": "How many rows will this return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Max in Pune",
+      "sql": "SELECT MAX(salary) FROM employees WHERE city = 'Pune'",
+      "sol": "SELECT MAX(salary) FROM employees WHERE city = 'Pune'",
+      "k": "v",
+      "q": "What single value does it return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Inner join size",
+      "sql": "SELECT * FROM employees e JOIN departments d ON e.dept_id = d.id",
+      "sol": "SELECT * FROM employees e JOIN departments d ON e.dept_id = d.id",
+      "k": "rows",
+      "q": "How many rows will this return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Left join size",
+      "sql": "SELECT * FROM employees e LEFT JOIN departments d ON e.dept_id = d.id",
+      "sol": "SELECT * FROM employees e LEFT JOIN departments d ON e.dept_id = d.id",
+      "k": "rows",
+      "q": "How many rows will this return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Left join the other way",
+      "sql": "SELECT * FROM departments d LEFT JOIN employees e ON e.dept_id = d.id",
+      "sol": "SELECT * FROM departments d LEFT JOIN employees e ON e.dept_id = d.id",
+      "k": "rows",
+      "q": "How many rows will this return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Average of Sales",
+      "sql": "SELECT AVG(salary) FROM employees WHERE dept_id = 2",
+      "sol": "SELECT AVG(salary) FROM employees WHERE dept_id = 2",
+      "k": "v",
+      "q": "What single value does it return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Groups with NULL",
+      "sql": "SELECT dept_id, COUNT(*) FROM employees GROUP BY dept_id",
+      "sol": "SELECT dept_id, COUNT(*) FROM employees GROUP BY dept_id",
+      "k": "rows",
+      "q": "How many rows will this return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Offset name",
+      "sql": "SELECT name FROM employees ORDER BY salary DESC LIMIT 1 OFFSET 1",
+      "sol": "SELECT name FROM employees ORDER BY salary DESC LIMIT 1 OFFSET 1",
+      "k": "v",
+      "q": "What single value does it return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Join with a weak condition",
+      "sql": "SELECT e.name FROM employees e JOIN departments d ON e.salary > 0",
+      "sol": "SELECT e.name FROM employees e JOIN departments d ON e.salary > 0",
+      "k": "rows",
+      "q": "How many rows will this return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Unmatched departments",
+      "sql": "SELECT COUNT(*) FROM departments d LEFT JOIN employees e ON e.dept_id = d.id WHERE e.id IS NULL",
+      "sol": "SELECT COUNT(*) FROM departments d LEFT JOIN employees e ON e.dept_id = d.id WHERE e.id IS NULL",
+      "k": "v",
+      "q": "What single value does it return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Sum with two filters",
+      "sql": "SELECT SUM(salary) FROM employees WHERE city = 'Mumbai' AND dept_id <> 1",
+      "sol": "SELECT SUM(salary) FROM employees WHERE city = 'Mumbai' AND dept_id <> 1",
+      "k": "v",
+      "q": "What single value does it return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "OR then AND",
+      "sql": "SELECT name FROM employees WHERE city = 'Pune' OR city = 'Delhi' AND salary > 90000",
+      "sol": "SELECT name FROM employees WHERE city = 'Pune' OR city = 'Delhi' AND salary > 90000",
+      "k": "rows",
+      "q": "How many rows will this return?",
+      "p": "Predict the output before you run it."
+    },
+    {
+      "l": "Predict",
+      "t": "Self join count",
+      "sql": "SELECT COUNT(*) FROM employees e JOIN employees m ON e.manager_id = m.id",
+      "sol": "SELECT COUNT(*) FROM employees e JOIN employees m ON e.manager_id = m.id",
+      "k": "v",
+      "q": "What single value does it return?",
+      "p": "Predict the output before you run it."
+    }
+  ],
+  "SETS": {
+    "hr": {
+      "projects": {
+        "cols": [
+          "id",
+          "title",
+          "dept_id",
+          "budget"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "title": "Apollo",
+            "dept_id": 1,
+            "budget": 500000
+          },
+          {
+            "id": 2,
+            "title": "Zeus",
+            "dept_id": 1,
+            "budget": 300000
+          },
+          {
+            "id": 3,
+            "title": "Hermes",
+            "dept_id": 2,
+            "budget": 150000
+          },
+          {
+            "id": 4,
+            "title": "Atlas",
+            "dept_id": 4,
+            "budget": 200000
+          },
+          {
+            "id": 5,
+            "title": "Orion",
+            "dept_id": 2,
+            "budget": 80000
+          }
+        ]
+      },
+      "departments": {
+        "cols": [
+          "id",
+          "name"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "name": "Engineering"
+          },
+          {
+            "id": 2,
+            "name": "Sales"
+          },
+          {
+            "id": 3,
+            "name": "HR"
+          },
+          {
+            "id": 4,
+            "name": "Marketing"
+          }
+        ]
+      },
+      "employees": {
+        "cols": [
+          "id",
+          "name",
+          "dept_id",
+          "salary",
+          "manager_id",
+          "city"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "name": "Asha",
+            "dept_id": 1,
+            "salary": 120000,
+            "manager_id": null,
+            "city": "Mumbai"
+          },
+          {
+            "id": 2,
+            "name": "Ravi",
+            "dept_id": 1,
+            "salary": 95000,
+            "manager_id": 1,
+            "city": "Pune"
+          },
+          {
+            "id": 3,
+            "name": "Meena",
+            "dept_id": 2,
+            "salary": 70000,
+            "manager_id": null,
+            "city": "Mumbai"
+          },
+          {
+            "id": 4,
+            "name": "John",
+            "dept_id": 2,
+            "salary": 65000,
+            "manager_id": 3,
+            "city": "Delhi"
+          },
+          {
+            "id": 5,
+            "name": "Priya",
+            "dept_id": 1,
+            "salary": 88000,
+            "manager_id": 1,
+            "city": "Mumbai"
+          },
+          {
+            "id": 6,
+            "name": "Sam",
+            "dept_id": null,
+            "salary": 50000,
+            "manager_id": null,
+            "city": "Pune"
+          },
+          {
+            "id": 7,
+            "name": "Kiran",
+            "dept_id": 3,
+            "salary": 60000,
+            "manager_id": null,
+            "city": "Mumbai"
+          },
+          {
+            "id": 8,
+            "name": "Lena",
+            "dept_id": 2,
+            "salary": 72000,
+            "manager_id": 3,
+            "city": "Pune"
+          }
+        ]
+      }
+    },
+    "shop": {
+      "customers": {
+        "cols": [
+          "id",
+          "name",
+          "city"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "name": "Aarav",
+            "city": "Mumbai"
+          },
+          {
+            "id": 2,
+            "name": "Diya",
+            "city": "Delhi"
+          },
+          {
+            "id": 3,
+            "name": "Kabir",
+            "city": "Pune"
+          },
+          {
+            "id": 4,
+            "name": "Isha",
+            "city": "Mumbai"
+          },
+          {
+            "id": 5,
+            "name": "Rohan",
+            "city": "Bengaluru"
+          }
+        ]
+      },
+      "products": {
+        "cols": [
+          "id",
+          "name",
+          "category",
+          "price"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "name": "Laptop",
+            "category": "Electronics",
+            "price": 55000
+          },
+          {
+            "id": 2,
+            "name": "Phone",
+            "category": "Electronics",
+            "price": 25000
+          },
+          {
+            "id": 3,
+            "name": "Headphones",
+            "category": "Electronics",
+            "price": 3000
+          },
+          {
+            "id": 4,
+            "name": "Desk",
+            "category": "Furniture",
+            "price": 8000
+          },
+          {
+            "id": 5,
+            "name": "Chair",
+            "category": "Furniture",
+            "price": 5000
+          },
+          {
+            "id": 6,
+            "name": "Notebook",
+            "category": "Stationery",
+            "price": 100
+          }
+        ]
+      },
+      "orders": {
+        "cols": [
+          "id",
+          "customer_id",
+          "order_date",
+          "status"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "customer_id": 1,
+            "order_date": "2026-01-05",
+            "status": "delivered"
+          },
+          {
+            "id": 2,
+            "customer_id": 1,
+            "order_date": "2026-02-10",
+            "status": "delivered"
+          },
+          {
+            "id": 3,
+            "customer_id": 2,
+            "order_date": "2026-02-14",
+            "status": "shipped"
+          },
+          {
+            "id": 4,
+            "customer_id": 3,
+            "order_date": "2026-03-01",
+            "status": "cancelled"
+          },
+          {
+            "id": 5,
+            "customer_id": 4,
+            "order_date": "2026-03-05",
+            "status": "delivered"
+          },
+          {
+            "id": 6,
+            "customer_id": 2,
+            "order_date": "2026-03-20",
+            "status": "pending"
+          }
+        ]
+      },
+      "order_items": {
+        "cols": [
+          "id",
+          "order_id",
+          "product_id",
+          "qty"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "order_id": 1,
+            "product_id": 1,
+            "qty": 1
+          },
+          {
+            "id": 2,
+            "order_id": 1,
+            "product_id": 3,
+            "qty": 2
+          },
+          {
+            "id": 3,
+            "order_id": 2,
+            "product_id": 2,
+            "qty": 1
+          },
+          {
+            "id": 4,
+            "order_id": 3,
+            "product_id": 4,
+            "qty": 1
+          },
+          {
+            "id": 5,
+            "order_id": 3,
+            "product_id": 5,
+            "qty": 2
+          },
+          {
+            "id": 6,
+            "order_id": 4,
+            "product_id": 6,
+            "qty": 10
+          },
+          {
+            "id": 7,
+            "order_id": 5,
+            "product_id": 2,
+            "qty": 1
+          },
+          {
+            "id": 8,
+            "order_id": 5,
+            "product_id": 3,
+            "qty": 1
+          },
+          {
+            "id": 9,
+            "order_id": 6,
+            "product_id": 6,
+            "qty": 5
+          },
+          {
+            "id": 10,
+            "order_id": 6,
+            "product_id": 3,
+            "qty": 1
+          }
+        ]
+      }
+    },
+    "school": {
+      "students": {
+        "cols": [
+          "id",
+          "name",
+          "grade",
+          "city"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "name": "Anil",
+            "grade": 10,
+            "city": "Pune"
+          },
+          {
+            "id": 2,
+            "name": "Bela",
+            "grade": 10,
+            "city": "Mumbai"
+          },
+          {
+            "id": 3,
+            "name": "Chetan",
+            "grade": 9,
+            "city": "Pune"
+          },
+          {
+            "id": 4,
+            "name": "Dina",
+            "grade": 9,
+            "city": "Delhi"
+          },
+          {
+            "id": 5,
+            "name": "Esha",
+            "grade": 10,
+            "city": "Mumbai"
+          },
+          {
+            "id": 6,
+            "name": "Farhan",
+            "grade": 9,
+            "city": "Mumbai"
+          }
+        ]
+      },
+      "courses": {
+        "cols": [
+          "id",
+          "title",
+          "teacher"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "title": "Maths",
+            "teacher": "Mr Rao"
+          },
+          {
+            "id": 2,
+            "title": "Science",
+            "teacher": "Ms Iyer"
+          },
+          {
+            "id": 3,
+            "title": "English",
+            "teacher": "Mr Das"
+          },
+          {
+            "id": 4,
+            "title": "Art",
+            "teacher": "Ms Pal"
+          }
+        ]
+      },
+      "marks": {
+        "cols": [
+          "id",
+          "student_id",
+          "course_id",
+          "score"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "student_id": 1,
+            "course_id": 1,
+            "score": 85
+          },
+          {
+            "id": 2,
+            "student_id": 1,
+            "course_id": 2,
+            "score": 78
+          },
+          {
+            "id": 3,
+            "student_id": 1,
+            "course_id": 3,
+            "score": 70
+          },
+          {
+            "id": 4,
+            "student_id": 2,
+            "course_id": 1,
+            "score": 92
+          },
+          {
+            "id": 5,
+            "student_id": 2,
+            "course_id": 2,
+            "score": 88
+          },
+          {
+            "id": 6,
+            "student_id": 2,
+            "course_id": 3,
+            "score": 95
+          },
+          {
+            "id": 7,
+            "student_id": 3,
+            "course_id": 1,
+            "score": 60
+          },
+          {
+            "id": 8,
+            "student_id": 3,
+            "course_id": 2,
+            "score": 55
+          },
+          {
+            "id": 9,
+            "student_id": 4,
+            "course_id": 1,
+            "score": 75
+          },
+          {
+            "id": 10,
+            "student_id": 4,
+            "course_id": 3,
+            "score": 80
+          },
+          {
+            "id": 11,
+            "student_id": 5,
+            "course_id": 1,
+            "score": 98
+          },
+          {
+            "id": 12,
+            "student_id": 5,
+            "course_id": 2,
+            "score": 91
+          },
+          {
+            "id": 13,
+            "student_id": 5,
+            "course_id": 3,
+            "score": 85
+          },
+          {
+            "id": 14,
+            "student_id": 6,
+            "course_id": 3,
+            "score": 50
+          }
+        ]
+      }
+    },
+    "bank": {
+      "holders": {
+        "cols": [
+          "id",
+          "name",
+          "city"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "name": "Meera",
+            "city": "Mumbai"
+          },
+          {
+            "id": 2,
+            "name": "Sanjay",
+            "city": "Pune"
+          },
+          {
+            "id": 3,
+            "name": "Tara",
+            "city": "Delhi"
+          },
+          {
+            "id": 4,
+            "name": "Vikram",
+            "city": "Mumbai"
+          }
+        ]
+      },
+      "accounts": {
+        "cols": [
+          "id",
+          "holder_id",
+          "type",
+          "balance"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "holder_id": 1,
+            "type": "savings",
+            "balance": 50000
+          },
+          {
+            "id": 2,
+            "holder_id": 1,
+            "type": "current",
+            "balance": 120000
+          },
+          {
+            "id": 3,
+            "holder_id": 2,
+            "type": "savings",
+            "balance": 8000
+          },
+          {
+            "id": 4,
+            "holder_id": 3,
+            "type": "savings",
+            "balance": 25000
+          },
+          {
+            "id": 5,
+            "holder_id": 4,
+            "type": "savings",
+            "balance": 0
+          }
+        ]
+      },
+      "transactions": {
+        "cols": [
+          "id",
+          "account_id",
+          "kind",
+          "amount",
+          "tx_date"
+        ],
+        "rows": [
+          {
+            "id": 1,
+            "account_id": 1,
+            "kind": "deposit",
+            "amount": 10000,
+            "tx_date": "2026-01-03"
+          },
+          {
+            "id": 2,
+            "account_id": 1,
+            "kind": "withdraw",
+            "amount": 2000,
+            "tx_date": "2026-01-10"
+          },
+          {
+            "id": 3,
+            "account_id": 2,
+            "kind": "deposit",
+            "amount": 50000,
+            "tx_date": "2026-02-01"
+          },
+          {
+            "id": 4,
+            "account_id": 3,
+            "kind": "withdraw",
+            "amount": 500,
+            "tx_date": "2026-02-05"
+          },
+          {
+            "id": 5,
+            "account_id": 4,
+            "kind": "deposit",
+            "amount": 5000,
+            "tx_date": "2026-02-20"
+          },
+          {
+            "id": 6,
+            "account_id": 1,
+            "kind": "withdraw",
+            "amount": 1500,
+            "tx_date": "2026-03-02"
+          },
+          {
+            "id": 7,
+            "account_id": 3,
+            "kind": "deposit",
+            "amount": 3000,
+            "tx_date": "2026-03-10"
+          }
+        ]
+      }
+    }
+  },
+  "DSN": {
+    "hr": "HR: employees, departments, projects",
+    "shop": "Shop: customers, products, orders, order_items",
+    "school": "School: students, courses, marks",
+    "bank": "Bank: holders, accounts, transactions"
+  },
+  "LN": [
+    "What is a database?",
+    "Relational basics",
+    "Installing and connecting to MySQL",
+    "Command families",
+    "Data types",
+    "Character sets and collations",
+    "JSON in MySQL",
+    "Generated columns",
+    "Create your own tables",
+    "INSERT: adding rows",
+    "SELECT basics",
+    "SQL syntax rules and comments",
+    "Aliases",
+    "WHERE filters",
+    "Operators: AND, OR, IN, BETWEEN, LIKE",
+    "ORDER BY and LIMIT",
+    "NULL: the missing value",
+    "CASE expressions",
+    "UPDATE and DELETE",
+    "Functions: text, number, date",
+    "String functions in practice",
+    "Date and time functions in practice",
+    "Numeric functions and rounding",
+    "Type casting and conversion",
+    "Aggregate functions",
+    "GROUP BY and HAVING",
+    "SELECT execution order",
+    "Keys and constraints",
+    "Entity-relationship modeling",
+    "Choosing primary keys",
+    "Modeling relationships",
+    "JOINs",
+    "CROSS, NATURAL and USING joins",
+    "JOIN visualizer (animated)",
+    "Subqueries, CTEs, window functions",
+    "Subquery types",
+    "Correlated subqueries",
+    "Derived tables vs CTEs",
+    "Set operations: UNION, INTERSECT, EXCEPT",
+    "Window functions in depth",
+    "Recursive CTE example",
+    "Top N per group",
+    "Running totals and moving averages",
+    "Gaps and islands",
+    "Pivot with CASE",
+    "Finding and removing duplicates",
+    "Calendar tables and date ranges",
+    "Normalization and schema design",
+    "Denormalization and when to use it",
+    "Common schema patterns",
+    "Money, time and IDs in schemas",
+    "Soft deletes, audit and history",
+    "Worked design: e-commerce",
+    "Indexes and EXPLAIN",
+    "Index types",
+    "Full-text search",
+    "Query optimization checklist",
+    "Buffer pool and memory tuning",
+    "Statistics and optimizer hints",
+    "Join algorithms",
+    "Indexing strategy in practice",
+    "Reading a slow query end to end",
+    "Views, procedures, triggers",
+    "Views in depth",
+    "Stored procedures by example",
+    "Error handling in procedures",
+    "Triggers by example",
+    "Cursors and loops",
+    "Prepared statements and variables",
+    "Temporary tables",
+    "Events and scheduled jobs",
+    "Transactions and locks",
+    "How InnoDB stores data",
+    "MVCC and the undo log",
+    "Redo log, binary log and crash recovery",
+    "Locks and deadlocks in detail",
+    "Transactions in application code",
+    "Concurrency patterns",
+    "Users and privileges (DCL)",
+    "Security and SQL injection",
+    "Production topics",
+    "Schema migrations without downtime",
+    "Replication and failover",
+    "Backup and recovery",
+    "Scaling: cache, partition, shard",
+    "Partitioning in detail",
+    "Monitoring and troubleshooting",
+    "OLTP vs OLAP",
+    "Importing and exporting data",
+    "Big tables: batching and archiving",
+    "ORMs and the N+1 problem",
+    "Edge cases: NULL traps",
+    "Edge cases: GROUP BY",
+    "Edge cases: JOIN surprises",
+    "Edge cases: strings and dates",
+    "Edge cases: numbers",
+    "Edge cases: INSERT, UPDATE, DELETE",
+    "Edge cases: sorting and pagination",
+    "SQL modes and strictness",
+    "Cheat sheet: SQL at a glance"
+  ],
+  "TRY": {
+    "What is a database?": [
+      [
+        "Look at a table",
+        "SELECT * FROM departments"
+      ]
+    ],
+    "Command families": [
+      [
+        "DQL: read",
+        "SELECT * FROM departments"
+      ],
+      [
+        "DML: change",
+        "UPDATE departments SET name = 'Product' WHERE id = 4; SELECT * FROM departments"
+      ],
+      [
+        "DDL: structure",
+        "CREATE TABLE notes (id INT, text VARCHAR(50)); INSERT INTO notes VALUES (1,'hello'); SELECT * FROM notes"
+      ]
+    ],
+    "SQL syntax rules and comments": [
+      [
+        "Comments are ignored",
+        "SELECT name -- this part is ignored\nFROM employees /* so is this */ LIMIT 3"
+      ]
+    ],
+    "CASE expressions": [
+      [
+        "Salary band",
+        "SELECT name, CASE WHEN salary >= 90000 THEN 'High' WHEN salary >= 65000 THEN 'Mid' ELSE 'Low' END AS band FROM employees"
+      ],
+      [
+        "Conditional count",
+        "SELECT COUNT(*) AS total, SUM(CASE WHEN city = 'Mumbai' THEN 1 ELSE 0 END) AS in_mumbai FROM employees"
+      ]
+    ],
+    "Functions: text, number, date": [
+      [
+        "UPPER and CONCAT",
+        "SELECT name, CONCAT(UPPER(name), ' - ', city) AS label FROM employees"
+      ]
+    ],
+    "String functions in practice": [
+      [
+        "Case, length, concat",
+        "SELECT name, UPPER(name), LENGTH(name), CONCAT(name, ' - ', city) AS tag FROM employees"
+      ],
+      [
+        "LEFT and REPLACE",
+        "SELECT LEFT(name, 2) AS short, REPLACE(city, 'Mumbai', 'Bombay') AS c FROM employees"
+      ]
+    ],
+    "Date and time functions in practice": [
+      [
+        "YEAR, MONTH, DATEDIFF (Shop data)",
+        "SELECT id, order_date, YEAR(order_date) AS y, MONTH(order_date) AS m, DATEDIFF('2026-04-01', order_date) AS days_ago FROM orders"
+      ]
+    ],
+    "Numeric functions and rounding": [
+      [
+        "ROUND, CEIL, FLOOR",
+        "SELECT name, salary / 7 AS raw, ROUND(salary / 7, 2) AS r2, CEIL(salary / 7) AS up, FLOOR(salary / 7) AS down FROM employees"
+      ]
+    ],
+    "Set operations: UNION, INTERSECT, EXCEPT": [
+      [
+        "UNION",
+        "SELECT city FROM employees WHERE salary > 90000 UNION SELECT city FROM employees WHERE dept_id = 3"
+      ],
+      [
+        "UNION ALL",
+        "SELECT city FROM employees WHERE salary > 90000 UNION ALL SELECT city FROM employees WHERE dept_id = 3"
+      ],
+      [
+        "INTERSECT",
+        "SELECT dept_id FROM employees INTERSECT SELECT id FROM departments"
+      ],
+      [
+        "EXCEPT",
+        "SELECT name FROM employees EXCEPT SELECT name FROM employees WHERE salary > 70000"
+      ]
+    ],
+    "Subqueries, CTEs, window functions": [
+      [
+        "Subquery",
+        "SELECT name FROM employees WHERE salary > (SELECT AVG(salary) FROM employees)"
+      ],
+      [
+        "CTE",
+        "WITH rich AS (SELECT * FROM employees WHERE salary > 80000) SELECT name, salary FROM rich"
+      ]
+    ],
+    "Subquery types": [
+      [
+        "Scalar",
+        "SELECT name, salary FROM employees WHERE salary > (SELECT AVG(salary) FROM employees)"
+      ],
+      [
+        "IN list",
+        "SELECT name FROM employees WHERE dept_id IN (SELECT id FROM departments WHERE name = 'Sales')"
+      ],
+      [
+        "EXISTS",
+        "SELECT name FROM departments d WHERE EXISTS (SELECT 1 FROM employees e WHERE e.dept_id = d.id)"
+      ],
+      [
+        "Derived table",
+        "SELECT t.dept_id, t.total FROM (SELECT dept_id, SUM(salary) AS total FROM employees GROUP BY dept_id) t WHERE t.total > 100000"
+      ]
+    ],
+    "Correlated subqueries": [
+      [
+        "Above own dept average",
+        "SELECT name, salary FROM employees e WHERE salary > (SELECT AVG(salary) FROM employees WHERE dept_id = e.dept_id)"
+      ]
+    ],
+    "Derived tables vs CTEs": [
+      [
+        "CTE version",
+        "WITH dept_total AS (SELECT dept_id, SUM(salary) AS total FROM employees GROUP BY dept_id) SELECT d.name, t.total FROM departments d JOIN dept_total t ON t.dept_id = d.id ORDER BY t.total DESC"
+      ]
+    ],
+    "CROSS, NATURAL and USING joins": [
+      [
+        "CROSS JOIN (first 6)",
+        "SELECT d.name, e.name FROM departments d CROSS JOIN employees e LIMIT 6"
+      ]
+    ],
+    "Pivot with CASE": [
+      [
+        "Count per city, as columns",
+        "SELECT dept_id, SUM(CASE WHEN city = 'Mumbai' THEN 1 ELSE 0 END) AS mumbai, SUM(CASE WHEN city = 'Pune' THEN 1 ELSE 0 END) AS pune FROM employees GROUP BY dept_id"
+      ]
+    ],
+    "Gaps and islands": [
+      [
+        "Find the gap after the last id",
+        "SELECT a.id + 1 AS gap_after FROM employees a WHERE NOT EXISTS (SELECT 1 FROM employees b WHERE b.id = a.id + 1)"
+      ]
+    ],
+    "Transactions and locks": [
+      [
+        "ROLLBACK demo",
+        "START TRANSACTION; DELETE FROM employees WHERE dept_id = 2; SELECT COUNT(*) FROM employees; ROLLBACK; SELECT COUNT(*) FROM employees"
+      ],
+      [
+        "COMMIT demo",
+        "START TRANSACTION; DELETE FROM employees WHERE dept_id = 2; COMMIT; SELECT COUNT(*) FROM employees"
+      ]
+    ],
+    "Concurrency patterns": [
+      [
+        "Stock guard (second update affects 0 rows)",
+        "CREATE TABLE stock (product_id INT, qty INT); INSERT INTO stock VALUES (5, 1); UPDATE stock SET qty = qty - 1 WHERE product_id = 5 AND qty > 0; UPDATE stock SET qty = qty - 1 WHERE product_id = 5 AND qty > 0; SELECT * FROM stock"
+      ]
+    ],
+    "Choosing primary keys": [
+      [
+        "Composite key table",
+        "CREATE TABLE enroll (student INT, course INT, PRIMARY KEY (student, course)); INSERT INTO enroll VALUES (1,10),(1,11); SELECT * FROM enroll"
+      ]
+    ],
+    "Modeling relationships": [
+      [
+        "Junction table (Shop data)",
+        "SELECT o.id, p.name, i.qty FROM orders o JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id ORDER BY o.id"
+      ]
+    ],
+    "Worked design: e-commerce": [
+      [
+        "Revenue per customer (Shop data)",
+        "SELECT c.name, SUM(i.qty * p.price) AS revenue FROM customers c JOIN orders o ON o.customer_id = c.id JOIN order_items i ON i.order_id = o.id JOIN products p ON p.id = i.product_id WHERE o.status <> 'cancelled' GROUP BY c.name ORDER BY revenue DESC"
+      ]
+    ],
+    "Soft deletes, audit and history": [
+      [
+        "Soft delete demo",
+        "ALTER TABLE employees ADD COLUMN deleted_at VARCHAR(20); UPDATE employees SET deleted_at = '2026-12-04' WHERE id = 6; SELECT name FROM employees WHERE deleted_at IS NULL"
+      ]
+    ],
+    "Edge cases: GROUP BY": [
+      [
+        "Aggregate on empty set: 1 row",
+        "SELECT COUNT(*), SUM(salary) FROM employees WHERE salary > 999999"
+      ],
+      [
+        "With GROUP BY: 0 rows",
+        "SELECT city, COUNT(*) FROM employees WHERE salary > 999999 GROUP BY city"
+      ]
+    ],
+    "Edge cases: numbers": [
+      [
+        "Division and rounding",
+        "SELECT salary / 7 AS raw, ROUND(salary / 7, 2) AS rounded FROM employees WHERE id <= 3"
+      ]
+    ],
+    "Edge cases: strings and dates": [
+      [
+        "LENGTH vs CHAR_LENGTH",
+        "SELECT name, LENGTH(name), CHAR_LENGTH(name) FROM employees LIMIT 3"
+      ],
+      [
+        "LIKE ignores case",
+        "SELECT name FROM employees WHERE name LIKE 'a%'"
+      ]
+    ],
+    "Edge cases: sorting and pagination": [
+      [
+        "Tie-breaker",
+        "SELECT name, city FROM employees ORDER BY city, name LIMIT 4"
+      ],
+      [
+        "Page 2",
+        "SELECT name FROM employees ORDER BY id LIMIT 3 OFFSET 3"
+      ]
+    ],
+    "OLTP vs OLAP": [
+      [
+        "OLAP-style summary",
+        "SELECT dept_id, COUNT(*), SUM(salary), AVG(salary) FROM employees GROUP BY dept_id"
+      ]
+    ],
+    "Join algorithms": [
+      [
+        "Inspect a join",
+        "SELECT e.name, d.name FROM employees e JOIN departments d ON e.dept_id = d.id"
+      ]
+    ],
+    "ORMs and the N+1 problem": [
+      [
+        "Query 1: orders-like list",
+        "SELECT id, dept_id FROM employees LIMIT 3"
+      ],
+      [
+        "One JOIN instead of N queries",
+        "SELECT e.name, d.name FROM employees e LEFT JOIN departments d ON e.dept_id = d.id LIMIT 3"
+      ]
+    ]
+  }
+}

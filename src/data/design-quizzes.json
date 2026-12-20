@@ -1,0 +1,62 @@
+{
+  "picker": [
+    "You need undo and redo. Which pattern?|Command|Singleton|Prototype|0|Command turns each action into an object, so it can be undone.",
+    "Behaviour changes as an order goes from placed to shipped. Which pattern?|State|Builder|Proxy|0|Each status becomes its own state class.",
+    "You want to add logging to a class without editing it. Which pattern?|Decorator|Factory|Template Method|0|A decorator wraps the class and adds the extra behaviour."
+  ],
+  "concurrency": [
+    "Two users read a seat as free at the same time, and both book it. This bug is called...|Race condition|Memory leak|Deadlock|0|Both users raced, and the result depends on timing.",
+    "What does a lock do?|Lets only one user run the important step at a time|Makes the code faster|Deletes old data|0|Others wait until the lock is released.",
+    "Which database trick books a seat safely in one step?|UPDATE seat SET taken=1 WHERE id=5 AND taken=0|SELECT now, UPDATE later|Ask the user twice|0|Check and update happen as one step. If 0 rows change, someone else got the seat first."
+  ],
+  "mistakes": [
+    "A class has login(), pay(), sendEmail() and makeReport(). What is wrong?|It has too many jobs|It has too few methods|Nothing|0|One class should have one reason to change. Split it into small classes.",
+    "You see a long if-else on payment type. What fits better?|Strategy|Singleton|More if-else|0|Each payment type becomes its own class.",
+    "Two users book the same seat at the same moment. What do you need?|A lock or an atomic check|A bigger server|Nothing|0|The check and the update must happen as one single step.",
+    "Which is better for a Car and an Engine?|Car extends Engine|Car has an Engine|Car is a Singleton|1|Prefer has-a (composition) to is-a."
+  ],
+  "oop": [
+    "Which idea means hiding data inside a class and giving only small public methods?|Inheritance|Encapsulation|Polymorphism|1|Encapsulation keeps data private, like the inside of a TV remote.",
+    "Circle and Square both have area() but give different answers. This is...|Polymorphism|Abstraction|Encapsulation|0|Same method name, different behaviour is polymorphism."
+  ],
+  "uml": [
+    "Team has Players, and Players still exist if the team ends. Which arrow?|Composition|Aggregation|Inheritance|1|Aggregation means has-a, but the part can live alone.",
+    "House owns Rooms. No house, no rooms. Which arrow?|Composition|Dependency|Association|0|Composition means the whole owns the part and they end together."
+  ],
+  "solid": [
+    "A class that prints, saves and emails an invoice breaks which rule?|Open/Closed|Single Responsibility|Liskov|1|One class should have only one reason to change.",
+    "You add a new payment type by adding a new class, without editing old code. This follows...|Open/Closed|Interface Segregation|Dependency Inversion|0|Open for adding, closed for editing."
+  ],
+  "rules": [
+    "Same logic is copied in 3 places. Which rule says avoid this?|KISS|DRY|YAGNI|1|Do not Repeat Yourself. Fix a bug once, not 3 times.",
+    "You build a feature nobody asked for, just in case. Which rule is broken?|YAGNI|DRY|Demeter|0|You Are not Gonna Need It. Build only what you need today."
+  ],
+  "singleton": [
+    "What does getInstance() return the second time it is called?|A new object|The same object|Null|1|Singleton keeps one object and returns it every time.",
+    "Why is the Singleton constructor private?|To make it fast|So nobody can call new from outside|To hide methods|1|A private constructor stops others from making extra objects."
+  ],
+  "factory": [
+    "The main benefit of a Factory is...|The client does not need to know how objects are built|Code runs faster|No interfaces are needed|0|The client asks by name and the factory builds the right one.",
+    "You add a new Truck type. Where do you change code?|Everywhere new is used|Only in the factory and a new class|Nowhere|1|The factory is the one place that knows how to build."
+  ],
+  "strategy": [
+    "Strategy lets you...|Swap the way of doing a job at run time|Make only one object|Copy objects|0|Each way is its own class, and you can change it any time.",
+    "Which is a good Strategy example?|UPI, Card, Wallet payments|One shared Config|An undo stack|0|Same job (pay), different ways."
+  ],
+  "observer": [
+    "In Observer, who keeps the list of subscribers?|The Subject (channel)|The Observer|The Factory|0|The subject keeps the list and calls update on each one.",
+    "Meera did not subscribe. When a video is published, she...|Gets it anyway|Gets nothing|Gets an error|1|Only subscribed observers are told."
+  ],
+  "decorator": [
+    "Tea + Ginger + Sugar is an example of...|Wrapping an object to add features|Copying an object|Locking a seat|0|Each decorator wraps the inner one and adds its own bit.",
+    "A Decorator and the object it wraps share...|The same interface|The same constructor|Nothing|0|That is why they can be wrapped again and again."
+  ],
+  "state": [
+    "A door is Locked. What should open() do?|Open the door|Refuse, because of the state|Delete the door|1|Each state decides what each action does.",
+    "The State pattern helps you avoid...|Huge if-else chains on a status|Interfaces|Constructors|0|Each state becomes its own small class."
+  ],
+  "parking": [
+    "In a parking lot problem, Spot and Ticket are...|Nouns, so classes|Verbs, so methods|Patterns|0|Nouns become classes, verbs become methods.",
+    "Fee rules may change later (hourly, flat). Which pattern fits?|Strategy|Singleton|Proxy|0|Put each pricing rule in its own Strategy class."
+  ]
+}
