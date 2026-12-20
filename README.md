@@ -102,8 +102,5 @@ To run it on another Docker host, copy or clone the project there and run the sa
 │   ├── modules/              # Coding, MySQL, HLD, and LLD experiences
 │   └── utils/                # SQL execution and browser-storage helpers
 ├── tests/                    # Automated tests
-├── DEPLOYMENT.md             # Docker, Vercel, and CI/CD setup
-└── devforge_design_system.md  # Design-system color reference
+└── DEPLOYMENT.md             # Docker, Vercel, and CI/CD setup
 ```
-
-The original HTML reference pages are retained at the repository root.
