@@ -4,7 +4,7 @@ The `Verify and deploy` workflow runs `npm test` and `npm run build` for pull re
 
 ## One-time setup
 
-1. Import the GitHub repository into Vercel and select Vite as the framework.
+1. Create a Vercel project for this app and select Vite as the framework. If you connect the GitHub repository during setup, disable Vercel's automatic Git deployments afterward so GitHub Actions is the sole deployer.
 2. In GitHub, open **Settings → Secrets and variables → Actions** and add:
    - `VERCEL_TOKEN`: a Vercel access token allowed to deploy this project.
    - `VERCEL_ORG_ID`: the Vercel team or account ID.
