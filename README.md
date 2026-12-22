@@ -42,6 +42,12 @@ The app does not require an account or application backend. Progress, bookmarks,
 
 The SQL playground runs **SQLite in the browser** using `sql.js`. It accepts custom SQL queries against the practice database, but it is not a MySQL server: MySQL-specific syntax and behavior, including optimizer plans, may differ or be unsupported. SQL practice data stays in browser storage.
 
+## Mock interview evaluation
+
+The interview screen works offline with a built-in rubric heuristic. That fallback is explicitly labeled and is **not AI**; it checks answer length, structure, and vocabulary overlap, so it should not be treated as a semantic correctness score.
+
+For AI evaluation, install and run [Ollama](https://ollama.com/) locally, download a model such as `llama3.2` with `ollama pull llama3.2`, then choose **Evaluation settings → Ollama** in the interview screen and use **Test connection**. The default local endpoint is `http://localhost:11434`. An OpenAI-compatible endpoint can also be configured; any API key is held in page memory only and is not saved. AI evaluation sends the question, reference answer, and submitted answer to the configured endpoint. Provider failures are shown and do not silently turn into a rubric score.
+
 ## Run locally
 
 ### Requirements

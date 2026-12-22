@@ -144,64 +144,118 @@ function extractModelAnswer(markdown) {
   return important.join('\n').trim() || lines.filter((line) => line.trim() && !line.startsWith('#')).slice(0, 8).join('\n')
 }
 
+function findInterviewReference(question) {
+  const normalized = question.toLowerCase()
+  return roadmapData.interviewBank.find((item) => {
+    const title = item.title.toLowerCase().replace(/[`]/g, '')
+    return title.length > 3 && normalized.includes(title)
+  })
+}
+
+const localEvaluationStopWords = new Set([
+  'what', 'explain', 'should', 'would', 'when', 'with', 'from', 'this', 'that', 'your',
+  'they', 'them', 'then', 'than', 'have', 'into', 'about', 'there', 'their', 'which',
+  'name', 'does', 'give', 'each', 'call', 'used', 'using', 'must', 'only', 'also',
+])
+
 function localEvaluate(answer, modelAnswer, question) {
-  const normalizedAnswer = answer.toLowerCase()
-  const terms = [...new Set([
-    ...question.toLowerCase().match(/[a-z][a-z-]{3,}/g)?.slice(0, 12) || [],
-    ...modelAnswer.toLowerCase().match(/[a-z][a-z-]{3,}/g)?.slice(0, 20) || [],
-  ])].filter((term) => !['what', 'explain', 'should', 'would', 'when', 'with', 'from', 'this', 'that', 'your'].includes(term))
-  const matched = terms.filter((term) => normalizedAnswer.includes(term))
+  const normalize = (value) => value.toLowerCase()
+    .match(/[a-z][a-z-]{3,}/g)
+    ?.map((term) => term.replace(/ies$/, 'y').replace(/(ing|ed|es|s)$/, ''))
+    .filter((term) => !localEvaluationStopWords.has(term)) || []
+  const answerTerms = new Set(normalize(answer))
+  const terms = [...new Set([...normalize(question), ...normalize(modelAnswer)])]
+  const matched = terms.filter((term) => answerTerms.has(term))
   const coverage = terms.length ? matched.length / terms.length : 0
-  const lengthScore = Math.min(1, answer.trim().length / 180)
-  const structureScore = /because|however|trade-?off|for example|consider|first|then|failure|edge/i.test(answer) ? 1 : 0.55
-  const correctness = Math.round((coverage * 0.65 + lengthScore * 0.2 + structureScore * 0.15) * 100)
+  const wordCount = answer.trim().split(/\s+/).length
+  const depth = Math.min(1, wordCount / 35)
+  const structure = /because|however|trade-?off|example|consider|first|then|failure|edge|risk|while/i.test(answer) ? 1 : 0.5
+  const clarity = Math.min(1, wordCount / 24)
+  const correctness = Math.round((coverage * 0.4 + depth * 0.25 + structure * 0.25 + clarity * 0.1) * 100)
   const score = Math.max(0, Math.min(100, correctness))
   return {
     score,
     breakdown: {
-      technicalAccuracy: Math.round(coverage * 100),
-      completeness: Math.round((coverage * 0.7 + lengthScore * 0.3) * 100),
-      problemSolving: Math.round(structureScore * 100),
-      communication: Math.round(Math.min(1, answer.trim().split(/\s+/).length / 80) * 100),
+      keywordCoverage: Math.round(coverage * 100),
+      answerDepth: Math.round(depth * 100),
+      structure: Math.round(structure * 100),
+      clarity: Math.round(clarity * 100),
     },
     explanation: score >= 80
-      ? 'Strong answer: you covered the central concepts and gave a structured explanation.'
+      ? 'Strong heuristic match: the answer contains relevant terms and has a useful structure. This is not a semantic AI review.'
       : score >= 55
-        ? 'Partial answer: add missing technical terms, a concrete example, and failure/edge-case reasoning.'
-        : 'This answer needs more technical depth. Explain the concept, why it matters, how it works, and one backend example.',
+        ? 'Partial heuristic match: add specific concepts from the lesson, a concrete example, and failure/edge-case reasoning. This score is not an AI judgment.'
+        : 'The local heuristic found limited overlap. Explain the concept, why it matters, how it works, and one backend example; use an AI provider for semantic evaluation.',
     missingTerms: terms.filter((term) => !normalizedAnswer.includes(term)).slice(0, 8),
   }
 }
 
-async function optionalAiEvaluate(answer, modelAnswer, question, settings) {
-  if (!settings?.endpoint?.trim()) return null
-  const endpoint = settings.endpoint.replace(/\/$/, '')
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: settings.model || 'llama3.2',
-      stream: false,
-      prompt: `Evaluate this backend engineering interview answer.\nQuestion: ${question}\nModel answer: ${modelAnswer}\nLearner answer: ${answer}\nReturn a concise JSON object with score, technicalAccuracy, completeness, problemSolving, communication, explanation, missingTerms.`,
-    }),
-  })
-  if (!response.ok) throw new Error(`AI endpoint returned ${response.status}`)
-  const result = await response.json()
-  const text = result.response || result.choices?.[0]?.message?.content || ''
+function parseEvaluation(text) {
   const jsonMatch = text.match(/\{[\s\S]*\}/)
-  if (!jsonMatch) return null
+  if (!jsonMatch) throw new Error('The model response did not contain a valid JSON evaluation.')
   const parsed = JSON.parse(jsonMatch[0])
+  const score = Number(parsed.score)
+  if (!Number.isFinite(score) || score < 0 || score > 100) {
+    throw new Error('The model returned an invalid score.')
+  }
   return {
-    score: Number(parsed.score) || 0,
+    score: Math.round(score),
     breakdown: {
-      technicalAccuracy: Number(parsed.technicalAccuracy) || 0,
-      completeness: Number(parsed.completeness) || 0,
-      problemSolving: Number(parsed.problemSolving) || 0,
-      communication: Number(parsed.communication) || 0,
+      technicalAccuracy: Math.max(0, Math.min(100, Number(parsed.technicalAccuracy) || 0)),
+      completeness: Math.max(0, Math.min(100, Number(parsed.completeness) || 0)),
+      problemSolving: Math.max(0, Math.min(100, Number(parsed.problemSolving) || 0)),
+      communication: Math.max(0, Math.min(100, Number(parsed.communication) || 0)),
     },
-    explanation: parsed.explanation || 'The AI evaluation was completed.',
+    explanation: typeof parsed.explanation === 'string' ? parsed.explanation : 'Evaluation completed.',
     missingTerms: Array.isArray(parsed.missingTerms) ? parsed.missingTerms : [],
   }
+}
+
+function evaluationPrompt(answer, modelAnswer, question) {
+  return `You are a backend engineering interviewer. Evaluate the learner fairly against technical correctness, completeness, problem solving, and communication. Return ONLY valid JSON with numeric scores from 0 to 100 for score, technicalAccuracy, completeness, problemSolving, communication, a concise explanation, and missingTerms as an array of strings.
+
+Question: ${question}
+Reference answer: ${modelAnswer || 'Use sound backend engineering principles. Assess correctness, trade-offs, edge cases, and practical reasoning.'}
+Learner answer: ${answer}`
+}
+
+async function optionalAiEvaluate(answer, modelAnswer, question, settings, apiKey = '') {
+  if (!settings?.endpoint?.trim()) throw new Error('Set an AI endpoint first.')
+  const base = settings.endpoint.replace(/\/+$/, '')
+  const prompt = evaluationPrompt(answer, modelAnswer, question)
+  let url
+  let body
+  const headers = { 'Content-Type': 'application/json' }
+
+  if (settings.provider === 'openai-compatible') {
+    url = /\/chat\/completions$/.test(base) ? base : `${base}/chat/completions`
+    body = {
+      model: settings.model || 'local-model',
+      temperature: 0.1,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: 'Return only valid JSON. Do not include markdown fences.' },
+        { role: 'user', content: prompt },
+      ],
+    }
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`
+  } else {
+    url = /\/api\/generate$/.test(base) ? base : `${base}/api/generate`
+    body = { model: settings.model || 'llama3.2', stream: false, format: 'json', prompt }
+  }
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error(`AI endpoint returned HTTP ${response.status}. Check the URL, model, and provider settings.`)
+  const result = await response.json()
+  const text = settings.provider === 'openai-compatible'
+    ? result.choices?.[0]?.message?.content
+    : result.response
+  if (typeof text !== 'string' || !text.trim()) throw new Error('AI endpoint returned an empty response.')
+  return parseEvaluation(text)
 }
 
 export default function RoadmapModule() {
@@ -216,10 +270,21 @@ export default function RoadmapModule() {
   const [interviewIndex, setInterviewIndex] = useState(0)
   const [difficulty, setDifficulty] = useState('Beginner')
   const [interviewSet, setInterviewSet] = useState('topic')
+  const [followUpQuestions, setFollowUpQuestions] = useState([])
   const [interviewAnswer, setInterviewAnswer] = useState('')
   const [interviewResult, setInterviewResult] = useState(null)
   const [evaluating, setEvaluating] = useState(false)
-  const [aiSettings, setAiSettings] = useState(() => readStored('devforge-ai-settings', { endpoint: '', model: 'llama3.2' }))
+  const [aiSettings, setAiSettings] = useState(() => {
+    const saved = readStored('devforge-ai-settings', {})
+    return {
+      provider: saved.provider || (saved.endpoint ? 'ollama' : 'local-rubric'),
+      endpoint: saved.endpoint || (saved.provider === 'ollama' ? 'http://localhost:11434' : ''),
+      model: saved.model || (saved.provider === 'ollama' ? 'llama3.2' : 'local-model'),
+    }
+  })
+  const [apiKey, setApiKey] = useState('')
+  const [aiStatus, setAiStatus] = useState('')
+  const [aiError, setAiError] = useState('')
 
   const visiblePhases = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -240,7 +305,11 @@ export default function RoadmapModule() {
     setQuizIndex(0)
     setQuizAnswers({})
     setInterviewIndex(0)
+    setFollowUpQuestions([])
+    setInterviewAnswer('')
     setInterviewResult(null)
+    setAiError('')
+    setAiStatus('')
   }
 
   const topicProgress = progress[selectedTopic?.id]?.status
@@ -325,9 +394,9 @@ export default function RoadmapModule() {
       return roadmapData.rapidFire.map((item) => ({
         level: item.number <= 22 ? 'Beginner' : item.number <= 55 ? 'Intermediate' : 'Advanced',
         question: item.question,
-        modelAnswer: '',
-        followUps: [],
-        redFlags: '',
+        modelAnswer: findInterviewReference(item.question)?.modelAnswer || '',
+        followUps: findInterviewReference(item.question)?.followUps || [],
+        redFlags: findInterviewReference(item.question)?.redFlags || '',
       }))
     }
     if (interviewSet === 'mock') {
@@ -336,19 +405,27 @@ export default function RoadmapModule() {
           level: round.title.includes('LLD') || round.title.includes('HLD') ? 'Advanced' : index < 2 ? 'Intermediate' : 'Advanced',
           question,
           round: round.title,
-          modelAnswer: '',
-          followUps: [],
-          redFlags: '',
+          modelAnswer: findInterviewReference(question)?.modelAnswer || '',
+          followUps: findInterviewReference(question)?.followUps || [],
+          redFlags: findInterviewReference(question)?.redFlags || '',
         }))
       )
     }
-    const matching = roadmapData.interviewBank.filter((item) =>
+    const phaseToInterviewRound = { 1: '25.1', 2: '25.2', 4: '25.3', 6: '25.4', 10: '25.5', 11: '25.6' }
+    const categoryPrefix = phaseToInterviewRound[phase?.number]
+    const phaseBank = categoryPrefix
+      ? roadmapData.interviewBank.filter((item) => item.category.startsWith(categoryPrefix))
+      : roadmapData.interviewBank.filter((item) => item.category === `Phase ${phase?.number}`)
+    const topicMatches = (phaseBank.length ? phaseBank : roadmapData.interviewBank).filter((item) =>
       selectedTopic && (
         item.title.toLowerCase() === selectedTopic.title.toLowerCase()
         || item.title.toLowerCase().includes(selectedTopic.title.toLowerCase())
         || selectedTopic.title.toLowerCase().includes(item.title.toLowerCase())
       )
     )
+    const matching = phase?.number === 25
+      ? roadmapData.interviewBank
+      : topicMatches.length ? topicMatches : phaseBank
     if (matching.length) {
       return matching.map((item) => ({
         level: difficulty,
@@ -369,42 +446,101 @@ export default function RoadmapModule() {
       { level: 'Intermediate', question: `How does ${title} work internally, and what trade-offs or failure modes should a production system consider?`, modelAnswer: extractModelAnswer(topicText), followUps: [], redFlags: '' },
       { level: 'Advanced', question: `You are debugging or redesigning a backend system where ${title} is involved. Walk through your investigation, decision process, observability, edge cases, and production safeguards.`, modelAnswer: extractModelAnswer(topicText), followUps: [], redFlags: '' },
     ]
-  }, [selectedTopic, interviewSet, difficulty, topicText])
+  }, [selectedTopic, interviewSet, difficulty, topicText, phase?.number])
+
+  const sessionQuestions = useMemo(
+    () => [...interviewQuestions, ...followUpQuestions],
+    [interviewQuestions, followUpQuestions],
+  )
+  const currentInterviewQuestion = sessionQuestions[interviewIndex]
+  const currentReferenceAnswer = currentInterviewQuestion?.modelAnswer
+    || (interviewSet === 'topic' ? modelAnswer : '')
 
   const evaluateInterview = async () => {
     if (!interviewAnswer.trim()) return
     setEvaluating(true)
-    const question = interviewQuestions[interviewIndex]
-    const answerModel = question.modelAnswer || modelAnswer
+    setAiError('')
+    const question = currentInterviewQuestion
+    const answerModel = currentReferenceAnswer
     let result
+    let evaluationSource
     try {
-      result = await optionalAiEvaluate(interviewAnswer, answerModel, question.question, aiSettings)
+      if (aiSettings.provider === 'local-rubric') {
+        result = localEvaluate(interviewAnswer, answerModel, question.question)
+        evaluationSource = 'Built-in rubric (heuristic; not AI)'
+      } else {
+        result = await optionalAiEvaluate(interviewAnswer, answerModel, question.question, aiSettings, apiKey)
+        evaluationSource = aiSettings.provider === 'ollama' ? `Ollama · ${aiSettings.model}` : `OpenAI-compatible · ${aiSettings.model}`
+      }
     } catch (error) {
-      result = null
+      setAiError(error.message)
+      setEvaluating(false)
+      return
     }
-    if (!result) result = localEvaluate(interviewAnswer, modelAnswer, question.question)
-    setInterviewResult(result)
+    setInterviewResult({ ...result, evaluationSource })
     const attempts = [...attemptHistory, {
       id: crypto.randomUUID?.() || `${Date.now()}`,
       type: 'interview',
-      topicId: selectedTopic.id,
-      topic: selectedTopic.title,
+      topicId: selectedTopic?.id || '',
+      topic: question.topicTitle || selectedTopic?.title || question.round || 'Interview',
       difficulty,
       level: question.level,
       question: question.question,
       answer: interviewAnswer,
-      result,
+      result: { ...result, evaluationSource },
       createdAt: new Date().toISOString(),
-      aiUsed: Boolean(aiSettings.endpoint),
+      aiUsed: aiSettings.provider !== 'local-rubric',
+      evaluationSource,
     }]
     setAttemptHistory(attempts)
     localStorage.setItem('devforge-roadmap-attempts', JSON.stringify(attempts))
     setEvaluating(false)
+    setAiStatus(`Evaluated with ${evaluationSource}.`)
   }
 
   const saveAiSettings = (next) => {
     setAiSettings(next)
     localStorage.setItem('devforge-ai-settings', JSON.stringify(next))
+    setAiStatus('')
+    setAiError('')
+  }
+
+  const testAiProvider = async () => {
+    setAiStatus('')
+    setAiError('')
+    try {
+      await optionalAiEvaluate(
+        'I would validate the input, use a transaction, and add idempotency so retries are safe.',
+        'Use transactional writes and idempotency keys to protect retried operations.',
+        'How do you make a payment endpoint safe to retry?',
+        aiSettings,
+        apiKey,
+      )
+      setAiStatus(`Connected to ${aiSettings.provider === 'ollama' ? 'Ollama' : 'OpenAI-compatible provider'} using ${aiSettings.model}.`)
+    } catch (error) {
+      setAiError(error.message)
+    }
+  }
+
+  const askFollowUp = () => {
+    const question = sessionQuestions[interviewIndex]
+    const followUp = question?.followUps?.[0]
+    if (!followUp || followUpQuestions.some((item) => item.parentIndex === interviewIndex)) return
+    const next = [...followUpQuestions, {
+      parentIndex: interviewIndex,
+      level: 'Follow-up',
+      question: typeof followUp === 'string' ? followUp : followUp.question,
+      modelAnswer: (typeof followUp === 'string' ? '' : followUp.answer) || question.modelAnswer || modelAnswer,
+      followUps: question.followUps.slice(1),
+      redFlags: question.redFlags,
+      topicTitle: question.topicTitle || selectedTopic?.title,
+    }]
+    setFollowUpQuestions(next)
+    setInterviewIndex(interviewQuestions.length + next.length - 1)
+    setInterviewAnswer('')
+    setInterviewResult(null)
+    setAiError('')
+    setAiStatus('')
   }
 
   const weakConcepts = attemptHistory
@@ -507,15 +643,15 @@ export default function RoadmapModule() {
       )}
 
       {(mode === 'learn' || mode === 'assessment' || mode === 'interview') && (
-        <div className="roadmap-workspace">
-          <aside className="roadmap-phase-list">
+        <div className={`roadmap-workspace ${mode === 'interview' ? 'interview-only' : ''}`}>
+          {mode !== 'interview' && <aside className="roadmap-phase-list">
             <div className="roadmap-list-heading"><span>Learning path</span><small>{phasePercent}%</small></div>
             {visiblePhases.map((item) => (
               <button type="button" className={item.number === phase?.number ? 'active' : ''} key={item.id} onClick={() => selectPhase(item.number)}>
                 <span>{String(item.number).padStart(2, '0')}</span><b>{item.title}</b>
               </button>
             ))}
-          </aside>
+          </aside>}
           <section className="roadmap-content">
             {mode === 'learn' && selectedTopic && (
               <>
@@ -586,62 +722,138 @@ export default function RoadmapModule() {
 
             {mode === 'interview' && (
               <section className="roadmap-interview">
-                <div className="interview-toolbar">
-                  <SegmentedTabs
-                    items={[
-                      { id: 'topic', label: 'Topic' },
-                      { id: 'mock', label: '6-round mock' },
-                      { id: 'rapid', label: 'Rapid 65' },
-                    ]}
-                    value={interviewSet}
-                    onChange={(value) => { setInterviewSet(value); setInterviewIndex(0); setInterviewAnswer(''); setInterviewResult(null) }}
-                    label="Mock interview format"
-                  />
-                  <label>Difficulty
-                    <select value={difficulty} onChange={(event) => setDifficulty(event.target.value)}>
-                      <option>Beginner</option><option>Intermediate</option><option>Advanced</option>
+                <header className={`interview-header interview-header-${interviewSet}`}>
+                  <div>
+                    <p className="eyebrow">Interview practice</p>
+                    <h2>One session. One question at a time.</h2>
+                    <p>Choose a question set, answer, then review feedback and the source model answer.</p>
+                  </div>
+                  <label className="interview-set-select">Question set
+                    <select value={interviewSet} onChange={(event) => {
+                      setInterviewSet(event.target.value)
+                      setInterviewIndex(0)
+                      setFollowUpQuestions([])
+                      setInterviewAnswer('')
+                      setInterviewResult(null)
+                      setAiError('')
+                      setAiStatus('')
+                    }}>
+                      <option value="topic">Selected phase topic drills</option>
+                      <option value="mock">Complete 6-round mock interview</option>
+                      <option value="rapid">Rapid-fire self-test (65)</option>
                     </select>
                   </label>
-                  <label>AI provider
-                    <input
-                      value={aiSettings.endpoint}
-                      placeholder="Optional Ollama endpoint"
-                      onChange={(event) => saveAiSettings({ ...aiSettings, endpoint: event.target.value })}
-                    />
-                  </label>
-                  <input
-                    className="roadmap-model-input"
-                    value={aiSettings.model}
-                    aria-label="AI model"
-                    placeholder="Model"
-                    onChange={(event) => saveAiSettings({ ...aiSettings, model: event.target.value })}
-                  />
-                </div>
+                  {interviewSet === 'topic' && <label className="interview-set-select">Level
+                    <select value={difficulty} onChange={(event) => {
+                      setDifficulty(event.target.value)
+                      setInterviewIndex(0)
+                      setFollowUpQuestions([])
+                      setInterviewAnswer('')
+                      setInterviewResult(null)
+                      setAiError('')
+                      setAiStatus('')
+                    }}>
+                      <option>Beginner</option><option>Intermediate</option><option>Advanced</option>
+                    </select>
+                  </label>}
+                  {interviewSet === 'topic' && <label className="interview-set-select">Phase
+                    <select value={phase.number} onChange={(event) => selectPhase(Number(event.target.value))}>
+                      {curriculum.map((item) => <option value={item.number} key={item.id}>Phase {item.number}: {item.title}</option>)}
+                    </select>
+                  </label>}
+                </header>
+
+                <details className="ai-settings">
+                  <summary>Evaluation settings <span>{aiSettings.provider === 'local-rubric' ? 'Built-in rubric' : aiSettings.provider === 'ollama' ? 'Ollama' : 'OpenAI-compatible'}</span></summary>
+                  <div className="ai-settings-fields">
+                    <label>Evaluator
+                      <select value={aiSettings.provider} onChange={(event) => {
+                        const provider = event.target.value
+                        saveAiSettings({
+                          ...aiSettings,
+                          provider,
+                          endpoint: provider === 'ollama' ? 'http://localhost:11434' : provider === 'openai-compatible' ? 'http://localhost:1234/v1' : '',
+                          model: provider === 'ollama' ? 'llama3.2' : provider === 'openai-compatible' ? 'local-model' : '',
+                        })
+                      }}>
+                        <option value="local-rubric">Built-in rubric (offline, not AI)</option>
+                        <option value="ollama">Ollama (local AI)</option>
+                        <option value="openai-compatible">OpenAI-compatible endpoint</option>
+                      </select>
+                    </label>
+                    {aiSettings.provider !== 'local-rubric' && <>
+                      <label>Endpoint
+                        <input
+                          value={aiSettings.endpoint}
+                          placeholder={aiSettings.provider === 'ollama' ? 'http://localhost:11434' : 'http://localhost:1234/v1'}
+                          onChange={(event) => saveAiSettings({ ...aiSettings, endpoint: event.target.value })}
+                        />
+                      </label>
+                      <label>Model
+                        <input value={aiSettings.model} placeholder="Model name" onChange={(event) => saveAiSettings({ ...aiSettings, model: event.target.value })} />
+                      </label>
+                      {aiSettings.provider === 'openai-compatible' && (
+                        <label>API key (optional)
+                          <input type="password" autoComplete="off" value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Kept in memory only" />
+                        </label>
+                      )}
+                    </>}
+                    <div className="ai-settings-actions">
+                      {aiSettings.provider !== 'local-rubric' && <Button onClick={testAiProvider}>Test connection</Button>}
+                      <span role="status">{aiStatus}</span>
+                      {aiError && <span className="ai-error" role="alert">{aiError}</span>}
+                    </div>
+                  </div>
+                  <p className="ai-privacy-note">AI endpoints receive the question, your answer, and its reference answer. Use Ollama locally to keep evaluation on this device. API keys are held in memory only.</p>
+                </details>
                 <article className="assessment-card interview-card">
                   <div className="card-toolbar">
-                    <span className="lesson-type">{interviewQuestions[interviewIndex]?.level} interview</span>
-                    {interviewQuestions[interviewIndex]?.round && <span>{interviewQuestions[interviewIndex].round}</span>}
-                    <span>{interviewIndex + 1} / {interviewQuestions.length}</span>
+                    <span className="lesson-type">{sessionQuestions[interviewIndex]?.level} question</span>
+                    {sessionQuestions[interviewIndex]?.round && <span>{sessionQuestions[interviewIndex].round}</span>}
+                    <span>{Math.min(interviewIndex + 1, sessionQuestions.length)} / {sessionQuestions.length}</span>
                   </div>
-                  <h3>{interviewQuestions[interviewIndex]?.question}</h3>
+                  {sessionQuestions[interviewIndex] ? (
+                    <>
+                  <Progress value={((interviewIndex + 1) / sessionQuestions.length) * 100} label="Interview session progress" />
+                  <h3>{sessionQuestions[interviewIndex]?.question}</h3>
                   <textarea
                     value={interviewAnswer}
-                    onChange={(event) => setInterviewAnswer(event.target.value)}
+                    onChange={(event) => {
+                      setInterviewAnswer(event.target.value)
+                      if (interviewResult) setInterviewResult(null)
+                    }}
                     placeholder="Structure your answer: definition, mechanics, trade-offs, example, edge cases, and production safeguards."
                     rows={9}
                   />
                   <div className="interview-actions">
-                    <Button onClick={() => { setInterviewIndex((value) => Math.max(0, value - 1)); setInterviewAnswer(''); setInterviewResult(null) }}>← Previous</Button>
+                    <Button onClick={() => { setInterviewIndex((value) => Math.max(0, value - 1)); setInterviewAnswer(''); setInterviewResult(null); setAiError('') }} disabled={interviewIndex === 0}>← Previous</Button>
                     <Button variant="primary-button" onClick={evaluateInterview} disabled={evaluating || !interviewAnswer.trim()}>
-                      {evaluating ? 'Evaluating…' : 'Evaluate answer'}
+                      {evaluating ? 'Evaluating…' : `Evaluate with ${aiSettings.provider === 'local-rubric' ? 'rubric' : 'AI'}`}
                     </Button>
-                    <Button onClick={() => { setInterviewIndex((value) => Math.min(interviewQuestions.length - 1, value + 1)); setInterviewAnswer(''); setInterviewResult(null) }}>Follow-up →</Button>
+                    <Button onClick={() => {
+                      setInterviewIndex((value) => Math.min(sessionQuestions.length, value + 1))
+                      setInterviewAnswer('')
+                      setInterviewResult(null)
+                      setAiError('')
+                    }} disabled={interviewIndex >= sessionQuestions.length - 1 && !interviewResult}>
+                      {interviewIndex >= sessionQuestions.length - 1 ? 'Finish session →' : 'Next question →'}
+                    </Button>
                   </div>
+                    </>
+                  ) : (
+                    <div className="interview-complete">
+                      <p className="eyebrow">Session complete</p>
+                      <h3>You reached the end of this question set.</h3>
+                      <p>Your attempts and scores are saved in History.</p>
+                      <Button variant="primary-button" onClick={() => { setInterviewIndex(0); setFollowUpQuestions([]); setInterviewAnswer(''); setInterviewResult(null) }}>Start again</Button>
+                    </div>
+                  )}
                 </article>
                 {interviewResult && (
                   <article className="assessment-card interview-feedback">
                     <p className="eyebrow">Evaluation</p>
                     <h2>{interviewResult.score}% · {interviewResult.score >= 80 ? 'Strong' : interviewResult.score >= 55 ? 'Needs improvement' : 'Revision required'}</h2>
+                    <p className="evaluation-source">{interviewResult.evaluationSource}</p>
                     <div className="score-breakdown">
                       {Object.entries(interviewResult.breakdown).map(([label, value]) => (
                         <div key={label}><span>{label.replace(/([A-Z])/g, ' $1').trim()}</span><b>{value}%</b><Progress value={value} label={`${label}: ${value}%`} /></div>
@@ -649,18 +861,26 @@ export default function RoadmapModule() {
                     </div>
                     <p>{interviewResult.explanation}</p>
                     {interviewResult.missingTerms?.length > 0 && <p><b>Review terms:</b> {interviewResult.missingTerms.join(', ')}</p>}
-                    {interviewQuestions[interviewIndex]?.followUps?.length > 0 && (
+                    {sessionQuestions[interviewIndex]?.followUps?.length > 0 && (
                       <div className="interview-followups">
                         <b>Source follow-ups</b>
-                        <ul>{interviewQuestions[interviewIndex].followUps.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                        <ul>{sessionQuestions[interviewIndex].followUps.map((item, index) => <li key={index}>{typeof item === 'string' ? item : item.question}</li>)}</ul>
                       </div>
                     )}
-                    {interviewQuestions[interviewIndex]?.redFlags && (
-                      <p><b>Red flags:</b> {interviewQuestions[interviewIndex].redFlags}</p>
+                    {sessionQuestions[interviewIndex]?.redFlags && (
+                      <p><b>Red flags:</b> {sessionQuestions[interviewIndex].redFlags}</p>
+                    )}
+                    {sessionQuestions[interviewIndex]?.followUps?.length > 0 && (
+                      <Button
+                        onClick={askFollowUp}
+                        disabled={followUpQuestions.some((item) => item.parentIndex === interviewIndex)}
+                      >
+                        {followUpQuestions.some((item) => item.parentIndex === interviewIndex) ? 'Follow-up added' : 'Ask first follow-up'}
+                      </Button>
                     )}
                     <details className="model-answer">
-                      <summary>Reveal model answer</summary>
-                      <div className="roadmap-markdown" dangerouslySetInnerHTML={{ __html: markdownToHtml(interviewQuestions[interviewIndex]?.modelAnswer || modelAnswer || 'Use the topic lesson to explain the definition, internal behavior, trade-offs, example, edge cases, and production considerations.') }} />
+                      <summary>{currentReferenceAnswer ? 'Reveal model answer' : 'Reveal answer framework'}</summary>
+                      <div className="roadmap-markdown" dangerouslySetInnerHTML={{ __html: markdownToHtml(currentReferenceAnswer || 'Use the universal structure: definition, why it matters, concrete example, and one trade-off or edge case. For design questions, clarify requirements, estimate scale, design API/data, trace request flow, address failures, and state trade-offs.') }} />
                     </details>
                   </article>
                 )}

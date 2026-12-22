@@ -573,12 +573,27 @@ th { background: var(--surface-low); color: var(--on-surface-variant); font-size
 .roadmap-assessment-intro h2 { margin: 4px 0 8px; }
 .roadmap-assessment-intro p { color: var(--on-surface-variant); }
 .roadmap-assessment .quiz-question-card { margin: 0; }
-.interview-toolbar { display: grid; grid-template-columns: minmax(280px, 1fr) 150px minmax(220px, 1fr) 130px; gap: 8px; margin-bottom: 12px; }
-.interview-toolbar label { min-width: 0; display: grid; gap: 5px; color: var(--on-surface-variant); font-size: 12px; font-weight: 700; }
-.interview-toolbar select, .interview-toolbar input, .interview-card textarea { width: 100%; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--surface-white); color: var(--on-surface); }
-.interview-toolbar select, .interview-toolbar input { height: 42px; padding: 0 10px; }
-.roadmap-model-input { align-self: end; height: 42px; }
+.interview-header { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(140px, 0.8fr)); gap: 12px; align-items: end; margin-bottom: 14px; }
+.interview-header-mock, .interview-header-rapid { grid-template-columns: minmax(0, 1fr) minmax(240px, 0.7fr); }
+.roadmap-workspace.interview-only { grid-template-columns: minmax(0, 1fr); }
+.interview-header h2 { margin: 3px 0 5px; }
+.interview-header p:not(.eyebrow) { margin: 0; color: var(--on-surface-variant); }
+.interview-set-select, .ai-settings-fields label { min-width: 0; display: grid; gap: 5px; color: var(--on-surface-variant); font-size: 12px; font-weight: 700; }
+.interview-set-select select, .ai-settings-fields select, .ai-settings-fields input, .interview-card textarea { width: 100%; border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--surface-white); color: var(--on-surface); }
+.interview-set-select select, .ai-settings-fields select, .ai-settings-fields input { min-height: 42px; padding: 0 10px; }
 .interview-card textarea { margin-top: 12px; resize: vertical; padding: 12px; line-height: 1.6; }
+.ai-settings { margin-bottom: 12px; border: 1px solid var(--outline-variant); border-radius: 14px; background: var(--surface-white); padding: 12px 14px; }
+.ai-settings summary { cursor: pointer; display: flex; justify-content: space-between; gap: 10px; font-weight: 700; }
+.ai-settings summary span { color: var(--on-surface-variant); font-weight: 400; }
+.ai-settings-fields { display: grid; grid-template-columns: minmax(160px, 0.8fr) minmax(220px, 1.2fr) minmax(150px, 0.8fr) minmax(160px, 0.8fr); gap: 10px; margin-top: 14px; }
+.ai-settings-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ai-settings-actions [role='status'] { color: var(--primary); font-size: 12px; }
+.ai-error { color: var(--error); font-size: 12px; }
+.ai-privacy-note { margin: 10px 0 0; color: var(--on-surface-variant); font-size: 12px; }
+.evaluation-source { margin-top: -6px; color: var(--on-surface-variant); font-size: 12px; }
+.interview-complete { padding: 24px 4px; text-align: center; }
+.interview-complete h3 { margin: 6px 0; }
+.interview-complete p:not(.eyebrow) { color: var(--on-surface-variant); }
 .interview-actions { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .interview-feedback { margin-top: 12px; }
 .score-breakdown { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
@@ -620,12 +635,14 @@ th { background: var(--surface-low); color: var(--on-surface-variant); font-size
 
 @media (max-width: 820px) {
   .sidebar { display: none; }
+  .interview-header-mock, .interview-header-rapid { grid-template-columns: 1fr; }
   .roadmap-phase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .roadmap-workspace { grid-template-columns: 1fr; }
   .roadmap-phase-list { max-height: 230px; }
   .roadmap-assessment { grid-template-columns: 1fr; }
-  .interview-toolbar { grid-template-columns: 1fr; }
-  .roadmap-model-input { align-self: auto; }
+  .interview-header { grid-template-columns: 1fr; align-items: stretch; }
+  .ai-settings-fields { grid-template-columns: 1fr; }
+  .ai-settings-actions { grid-column: auto; }
   .roadmap-history { grid-template-columns: 1fr; }
   .score-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .main-content { margin-left: 0; padding-bottom: 76px; }
