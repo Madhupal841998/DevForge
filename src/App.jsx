@@ -4,8 +4,10 @@ import { Button, Card, Icon, PageHeader, Progress } from './components/Shared'
 const CodingModule = lazy(() => import('./modules/CodingModule'))
 const MySQLModule = lazy(() => import('./modules/MySQLModule'))
 const DesignModule = lazy(() => import('./modules/DesignModule'))
+const RoadmapModule = lazy(() => import('./modules/RoadmapModule'))
 
 const modules = [
+  { id: 'roadmap', name: 'Roadmap', subtitle: '26-phase curriculum', icon: 'network', total: 26 },
   { id: 'coding', name: 'Coding', subtitle: 'Daily challenges', icon: 'code', total: 816 },
   { id: 'mysql', name: 'MySQL', subtitle: 'Learn & practice', icon: 'database', total: 265 },
   { id: 'hld', name: 'HLD', subtitle: 'System design', icon: 'network', total: 44 },
@@ -20,9 +22,11 @@ function readProgress() {
   const sql = parse('prog')
   const codingQuiz = parse('devforge-coding-quiz-answers')
   const recall = parse('dp-fc')
+  const roadmap = parse('devforge-roadmap-progress')
   const designTopics = Object.entries(recall).filter(([key, rating]) => /^(hld|lld):/.test(key) && Number(rating) >= 3)
   const designRecall = Object.entries(recall).filter(([key, rating]) => key.startsWith('card:') && Number(rating) >= 3).length
   return {
+    roadmap: Object.values(roadmap).filter((item) => item?.status === 'completed').length,
     coding: Object.keys(solved).length + parse('devforge-coding-lessons', []).length + Object.keys(codingQuiz).length,
     mysql: Object.values(sql).filter((item) => item?.ok).length + parse('devforge-mysql-lessons', []).length,
     hld: designTopics.filter(([key]) => key.startsWith('hld:')).length,
@@ -111,6 +115,7 @@ function App() {
           : <Suspense fallback={<div className="module-loading"><span className="loading-dot" />Loading learning module…</div>}>
               {view === 'coding' && <CodingModule />}
               {view === 'mysql' && <MySQLModule />}
+              {view === 'roadmap' && <RoadmapModule />}
               {(view === 'hld' || view === 'lld') && <DesignModule key={view} initialType={view} />}
             </Suspense>}
       </main>
@@ -184,6 +189,7 @@ function Dashboard({ setView, progress, streak, theme, setTheme }) {
         <Card>
           <div className="section-heading compact"><div><p className="eyebrow">Your workspace</p><h2>Pick up a reference</h2></div></div>
           <div className="quick-links">
+            <button onClick={() => setView('roadmap')}><Icon name="network" /><span><b>Backend Roadmap</b><small>All 26 phases, lessons, quizzes, and mock interviews</small></span><i>→</i></button>
             <button onClick={() => setView('coding')}><Icon name="code" /><span><b>Daily Challenge</b><small>Problems, editor, timer, and test feedback</small></span><i>→</i></button>
             <button onClick={() => setView('mysql')}><Icon name="database" /><span><b>MySQL Lab</b><small>MySQL lessons, browser-only SQL practice, and exercises</small></span><i>→</i></button>
             <button onClick={() => setView('hld')}><Icon name="network" /><span><b>Design Playground</b><small>LLD, HLD, recall cards, and cheat sheet</small></span><i>→</i></button>
