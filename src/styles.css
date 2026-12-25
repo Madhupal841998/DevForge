@@ -568,6 +568,16 @@ th { background: var(--surface-low); color: var(--on-surface-variant); font-size
 .roadmap-table-wrap table { min-width: 520px; }
 .roadmap-actions { display: flex; gap: 8px; }
 .roadmap-topic-nav { display: flex; justify-content: space-between; gap: 8px; }
+.gap-coverage-card { display: grid; gap: 12px; }
+.gap-answer-block { border: 1px solid var(--outline-variant); border-left: 3px solid var(--primary); border-radius: 12px; background: var(--surface-white); padding: 14px 16px; }
+.gap-answer-block p:last-child { color: var(--on-surface); line-height: 1.65; }
+.gap-trap { border-left-color: #d97706; }
+.gap-practice { border-left-color: #16a34a; }
+.gap-timer { display: flex; align-items: center; gap: 10px; border-radius: 12px; background: var(--surface-high); padding: 12px; }
+.gap-timer div { display: grid; margin-right: auto; }
+.gap-timer strong { font-size: 22px; }
+.gap-timer span { color: var(--on-surface-variant); font-size: 12px; }
+.roadmap-phase-list button i { grid-column: 2; justify-self: end; color: #16a34a; }
 .roadmap-assessment { display: grid; grid-template-columns: minmax(220px, 0.7fr) minmax(0, 1.3fr); gap: 12px; align-items: start; }
 .roadmap-assessment-intro { border-radius: 16px; background: var(--surface-white); padding: 18px; box-shadow: 0 10px 28px var(--shadow); }
 .roadmap-assessment-intro h2 { margin: 4px 0 8px; }

@@ -38,7 +38,7 @@ function completeChallenge(title) {
 function CodingModule() {
   const [mode, setMode] = useState('challenges')
   const [category, setCategory] = useState('All')
-  const [difficulty, setDifficulty] = useState('All')
+  const [difficulty, setDifficulty] = useState('Medium')
   const [search, setSearch] = useState('')
   const [activeTitle, setActiveTitle] = useState(challenges[0]?.[2])
   const [solved, setSolved] = useState(() => readStored('dc-sv', {}))

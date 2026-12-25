@@ -167,6 +167,7 @@ function localEvaluate(answer, modelAnswer, question) {
   const terms = [...new Set([...normalize(question), ...normalize(modelAnswer)])]
   const matched = terms.filter((term) => answerTerms.has(term))
   const coverage = terms.length ? matched.length / terms.length : 0
+  const normalizedAnswer = normalize(answer)
   const wordCount = answer.trim().split(/\s+/).length
   const depth = Math.min(1, wordCount / 35)
   const structure = /because|however|trade-?off|example|consider|first|then|failure|edge|risk|while/i.test(answer) ? 1 : 0.5
@@ -261,8 +262,9 @@ async function optionalAiEvaluate(answer, modelAnswer, question, settings, apiKe
 export default function RoadmapModule() {
   const [mode, setMode] = useState('roadmap')
   const [search, setSearch] = useState('')
-  const [activePhase, setActivePhase] = useState(0)
-  const [activeTopic, setActiveTopic] = useState(0)
+  const hashParts = window.location.hash.slice(1).split('/')
+  const [activePhase, setActivePhase] = useState(Number(hashParts[1]) || 0)
+  const [activeTopic, setActiveTopic] = useState(Number(hashParts[2]) || 0)
   const [progress, setProgress] = useState(readProgress)
   const [quizIndex, setQuizIndex] = useState(0)
   const [quizAnswers, setQuizAnswers] = useState({})
@@ -290,7 +292,7 @@ export default function RoadmapModule() {
     const needle = search.trim().toLowerCase()
     if (!needle) return curriculum
     return curriculum.filter((phase) =>
-      `${phase.title} ${phase.fallbackName} ${phase.markdown}`.toLowerCase().includes(needle)
+      `${phase.title} ${phase.fallbackName} ${phase.markdown} ${phase.topics.map((topic) => topic.title).join(' ')}`.toLowerCase().includes(needle)
     )
   }, [search])
 
@@ -310,6 +312,7 @@ export default function RoadmapModule() {
     setInterviewResult(null)
     setAiError('')
     setAiStatus('')
+    window.location.hash = `roadmap/${phaseNumber}/0`
   }
 
   const topicProgress = progress[selectedTopic?.id]?.status
@@ -674,8 +677,16 @@ export default function RoadmapModule() {
                   </div>
                 </article>
                 <div className="roadmap-topic-nav">
-                  <Button onClick={() => setActiveTopic((value) => Math.max(0, value - 1))} disabled={activeTopic === 0}>← Previous topic</Button>
-                  <Button variant="primary-button" onClick={() => setActiveTopic((value) => Math.min(phase.topics.length - 1, value + 1))} disabled={activeTopic === phase.topics.length - 1}>Next topic →</Button>
+                  <Button onClick={() => {
+                    const next = Math.max(0, activeTopic - 1)
+                    setActiveTopic(next)
+                    window.location.hash = `roadmap/${phase.number}/${next}`
+                  }} disabled={activeTopic === 0}>← Previous topic</Button>
+                  <Button variant="primary-button" onClick={() => {
+                    const next = Math.min(phase.topics.length - 1, activeTopic + 1)
+                    setActiveTopic(next)
+                    window.location.hash = `roadmap/${phase.number}/${next}`
+                  }} disabled={activeTopic === phase.topics.length - 1}>Next topic →</Button>
                 </div>
               </>
             )}

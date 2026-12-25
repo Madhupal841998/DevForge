@@ -5,6 +5,7 @@ const CodingModule = lazy(() => import('./modules/CodingModule'))
 const MySQLModule = lazy(() => import('./modules/MySQLModule'))
 const DesignModule = lazy(() => import('./modules/DesignModule'))
 const RoadmapModule = lazy(() => import('./modules/RoadmapModule'))
+const GapCoverageModule = lazy(() => import('./modules/GapCoverageModule'))
 
 const modules = [
   { id: 'roadmap', name: 'Roadmap', subtitle: '26-phase curriculum', icon: 'network', total: 26 },
@@ -12,6 +13,11 @@ const modules = [
   { id: 'mysql', name: 'MySQL', subtitle: 'Learn & practice', icon: 'database', total: 265 },
   { id: 'hld', name: 'HLD', subtitle: 'System design', icon: 'network', total: 44 },
   { id: 'lld', name: 'LLD', subtitle: 'Object design', icon: 'boxes', total: 15 },
+  { id: 'react', name: 'React', subtitle: 'Hooks & performance', icon: 'code', total: 30 },
+  { id: 'angular', name: 'Angular', subtitle: 'RxJS & architecture', icon: 'network', total: 30 },
+  { id: 'aws', name: 'AWS', subtitle: 'Cloud foundations', icon: 'network', total: 25 },
+  { id: 'node-advanced', name: 'Node Advanced', subtitle: 'Production Node.js', icon: 'code', total: 20 },
+  { id: 'interview-prep', name: 'Interview Prep', subtitle: 'Stories & speaking', icon: 'chat', total: 10 },
 ]
 
 function readProgress() {
@@ -23,6 +29,7 @@ function readProgress() {
   const codingQuiz = parse('devforge-coding-quiz-answers')
   const recall = parse('dp-fc')
   const roadmap = parse('devforge-roadmap-progress')
+  const gapProgress = parse('devforge-gap-progress')
   const designTopics = Object.entries(recall).filter(([key, rating]) => /^(hld|lld):/.test(key) && Number(rating) >= 3)
   const designRecall = Object.entries(recall).filter(([key, rating]) => key.startsWith('card:') && Number(rating) >= 3).length
   return {
@@ -32,6 +39,11 @@ function readProgress() {
     hld: designTopics.filter(([key]) => key.startsWith('hld:')).length,
     lld: designTopics.filter(([key]) => key.startsWith('lld:')).length,
     designRecall,
+    react: Object.values(gapProgress).filter((item) => item?.track === 'react' && item.status === 'completed').length,
+    angular: Object.values(gapProgress).filter((item) => item?.track === 'angular' && item.status === 'completed').length,
+    aws: Object.values(gapProgress).filter((item) => item?.track === 'aws' && item.status === 'completed').length,
+    'node-advanced': Object.values(gapProgress).filter((item) => item?.track === 'node-advanced' && item.status === 'completed').length,
+    'interview-prep': Object.values(gapProgress).filter((item) => item?.track === 'interview-prep' && item.status === 'completed').length,
   }
 }
 
@@ -61,12 +73,23 @@ function useStoredState(key, initial) {
 }
 
 function App() {
-  const [view, setView] = useState('dashboard')
+  const viewFromHash = () => window.location.hash.slice(1).split('/')[0] || 'dashboard'
+  const [view, setView] = useState(viewFromHash)
   const [theme, setTheme] = useStoredState('devforge-theme', 'light')
   const [streak, setStreak] = useState(readStreak)
   const [progress, setProgress] = useState(readProgress)
 
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  useEffect(() => {
+    const syncViewFromHash = () => setView(viewFromHash())
+    window.addEventListener('hashchange', syncViewFromHash)
+    if (!window.location.hash) window.history.replaceState(null, '', '#dashboard')
+    return () => window.removeEventListener('hashchange', syncViewFromHash)
+  }, [])
+  const navigate = (nextView) => {
+    setView(nextView)
+    window.location.hash = nextView
+  }
   useEffect(() => {
     const refresh = () => {
       setProgress(readProgress())
@@ -90,13 +113,13 @@ function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <button className="brand" onClick={() => setView('dashboard')} aria-label="DevForge dashboard">
+        <button className="brand" onClick={() => navigate('dashboard')} aria-label="DevForge dashboard">
           <span className="brand-mark"><Icon name="code" size={18} /></span>
           <span>DevForge</span>
         </button>
         <nav className="side-nav" aria-label="Main navigation">
           {nav.map((item) => (
-            <button key={item.id} className={view === item.id ? 'active' : ''} onClick={() => setView(item.id)}>
+            <button key={item.id} className={view === item.id ? 'active' : ''} onClick={() => navigate(item.id)}>
               <Icon name={item.icon} /><span>{item.name}</span>
             </button>
           ))}
@@ -111,18 +134,19 @@ function App() {
 
       <main className="main-content">
         {view === 'dashboard'
-          ? <Dashboard setView={setView} progress={progress} streak={streak} theme={theme} setTheme={setTheme} />
+          ? <Dashboard setView={navigate} progress={progress} streak={streak} theme={theme} setTheme={setTheme} />
           : <Suspense fallback={<div className="module-loading"><span className="loading-dot" />Loading learning module…</div>}>
               {view === 'coding' && <CodingModule />}
               {view === 'mysql' && <MySQLModule />}
               {view === 'roadmap' && <RoadmapModule />}
               {(view === 'hld' || view === 'lld') && <DesignModule key={view} initialType={view} />}
+              {['react', 'angular', 'aws', 'node-advanced', 'interview-prep'].includes(view) && <GapCoverageModule key={view} track={view} />}
             </Suspense>}
       </main>
 
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {nav.map((item) => (
-          <button key={item.id} className={view === item.id ? 'active' : ''} onClick={() => setView(item.id)}>
+          <button key={item.id} className={view === item.id ? 'active' : ''} onClick={() => navigate(item.id)}>
             <Icon name={item.icon} size={19} /><span>{item.name}</span>
           </button>
         ))}
@@ -133,7 +157,9 @@ function App() {
 
 function Dashboard({ setView, progress, streak, theme, setTheme }) {
   const today = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
-  const allDone = progress.coding + progress.mysql + progress.hld + progress.lld
+  const allDone = progress.coding + progress.mysql + progress.hld + progress.lld + progress.roadmap
+    + (progress.react || 0) + (progress.angular || 0) + (progress.aws || 0)
+    + (progress['node-advanced'] || 0) + (progress['interview-prep'] || 0)
   const badges = [
     { title: 'First step', detail: 'Complete any learning item', mark: '01', unlocked: allDone >= 1 },
     { title: 'Practice builder', detail: 'Solve five challenges', mark: '05', unlocked: progress.coding >= 5 },
