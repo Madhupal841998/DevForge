@@ -17,7 +17,6 @@ const modules = [
   { id: 'angular', name: 'Angular', subtitle: 'RxJS & architecture', icon: 'network', total: 30 },
   { id: 'aws', name: 'AWS', subtitle: 'Cloud foundations', icon: 'network', total: 25 },
   { id: 'node-advanced', name: 'Node Advanced', subtitle: 'Production Node.js', icon: 'code', total: 20 },
-  { id: 'interview-prep', name: 'Interview Prep', subtitle: 'Stories & speaking', icon: 'chat', total: 10 },
 ]
 
 function readProgress() {
@@ -43,7 +42,6 @@ function readProgress() {
     angular: Object.values(gapProgress).filter((item) => item?.track === 'angular' && item.status === 'completed').length,
     aws: Object.values(gapProgress).filter((item) => item?.track === 'aws' && item.status === 'completed').length,
     'node-advanced': Object.values(gapProgress).filter((item) => item?.track === 'node-advanced' && item.status === 'completed').length,
-    'interview-prep': Object.values(gapProgress).filter((item) => item?.track === 'interview-prep' && item.status === 'completed').length,
   }
 }
 
@@ -81,9 +79,18 @@ function App() {
 
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   useEffect(() => {
-    const syncViewFromHash = () => setView(viewFromHash())
+    const syncViewFromHash = () => {
+      const nextView = viewFromHash()
+      if (nextView === 'interview-prep') {
+        window.history.replaceState(null, '', '#dashboard')
+        setView('dashboard')
+        return
+      }
+      setView(nextView)
+    }
     window.addEventListener('hashchange', syncViewFromHash)
     if (!window.location.hash) window.history.replaceState(null, '', '#dashboard')
+    syncViewFromHash()
     return () => window.removeEventListener('hashchange', syncViewFromHash)
   }, [])
   const navigate = (nextView) => {
@@ -140,7 +147,7 @@ function App() {
               {view === 'mysql' && <MySQLModule />}
               {view === 'roadmap' && <RoadmapModule />}
               {(view === 'hld' || view === 'lld') && <DesignModule key={view} initialType={view} />}
-              {['react', 'angular', 'aws', 'node-advanced', 'interview-prep'].includes(view) && <GapCoverageModule key={view} track={view} />}
+              {['react', 'angular', 'aws', 'node-advanced'].includes(view) && <GapCoverageModule key={view} track={view} />}
             </Suspense>}
       </main>
 
@@ -159,7 +166,7 @@ function Dashboard({ setView, progress, streak, theme, setTheme }) {
   const today = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
   const allDone = progress.coding + progress.mysql + progress.hld + progress.lld + progress.roadmap
     + (progress.react || 0) + (progress.angular || 0) + (progress.aws || 0)
-    + (progress['node-advanced'] || 0) + (progress['interview-prep'] || 0)
+    + (progress['node-advanced'] || 0)
   const badges = [
     { title: 'First step', detail: 'Complete any learning item', mark: '01', unlocked: allDone >= 1 },
     { title: 'Practice builder', detail: 'Solve five challenges', mark: '05', unlocked: progress.coding >= 5 },

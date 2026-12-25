@@ -36,7 +36,6 @@ DevForge is a browser-based learning platform for coding interview practice, SQL
 - **LLD:** Learn object-oriented design and patterns with practical examples, recall activities, and quizzes.
 - **React / Angular:** Study framework-specific interview topics, common traps, and out-loud practice prompts.
 - **AWS / Node Advanced:** Review honest cloud and production-Node depth, trade-offs, and incident scenarios.
-- **Interview Prep:** Practice STAR project stories, leadership answers, and timed speaking prompts.
 - **Progress:** Track completions, streaks, bookmarks, saved work, and learning milestones from the dashboard.
 
 ## SQL playground and data privacy

@@ -8,18 +8,6 @@ export default function GapCoverageModule({ track }) {
   const [search, setSearch] = useState('')
   const [activeId, setActiveId] = useState(() => window.location.hash.split('/')[1] || curriculum.topics[0]?.id)
   const [progress, setProgress] = useState(() => readStored('devforge-gap-progress', {}))
-  const [seconds, setSeconds] = useState(90)
-  const [running, setRunning] = useState(false)
-
-  useEffect(() => {
-    if (!running) return undefined
-    if (seconds <= 0) {
-      setRunning(false)
-      return undefined
-    }
-    const timeout = window.setTimeout(() => setSeconds((value) => value - 1), 1000)
-    return () => window.clearTimeout(timeout)
-  }, [running, seconds])
 
   useEffect(() => {
     const syncTopic = () => {
@@ -44,8 +32,6 @@ export default function GapCoverageModule({ track }) {
 
   const selectTopic = (topic) => {
     setActiveId(topic.id)
-    setSeconds(90)
-    setRunning(false)
     window.location.hash = `${track}/${topic.id}`
   }
 
@@ -119,14 +105,6 @@ export default function GapCoverageModule({ track }) {
                 <p className="eyebrow">Practice prompt</p>
                 <p>{active.practice}</p>
               </div>
-
-              {track === 'interview-prep' && (
-                <div className="gap-timer">
-                  <div><strong>{seconds}s</strong><span>Say it out loud</span></div>
-                  <Button onClick={() => { setSeconds(90); setRunning(true) }}>Start 90 seconds</Button>
-                  <Button onClick={() => setRunning(false)} disabled={!running}>Stop</Button>
-                </div>
-              )}
 
               <div className="complete-row">
                 <span>{progress[`${track}:${active.id}`]?.status === 'completed' ? 'Topic completed' : 'Mark progress for this topic'}</span>

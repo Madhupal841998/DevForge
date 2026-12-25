@@ -26,13 +26,12 @@ test('master roadmap contains every phase heading from 0 through 25', async () =
   }
 })
 
-test('interview gap curriculum covers React, Angular, AWS, Node and interview stories', async () => {
+test('interview gap curriculum covers React, Angular, AWS and Node', async () => {
   const gaps = JSON.parse(await readFile(path.resolve('src/data/gapCoverage.json'), 'utf8'))
   assert.equal(gaps.react.topics.length, 30)
   assert.equal(gaps.angular.topics.length, 30)
   assert.ok(gaps.aws.topics.length >= 25)
   assert.equal(gaps['node-advanced'].topics.length, 20)
-  assert.equal(gaps['interview-prep'].topics.length, 10)
   for (const track of Object.values(gaps)) {
     assert.ok(track.title)
     assert.ok(track.topics.every((topic) => topic.id && topic.title && topic.summary && topic.answer && topic.mistakes && topic.practice))
