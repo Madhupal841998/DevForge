@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import initSqlJs from 'sql.js'
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url'
 import mysql from '../data/mysql.json'
+import mysqlDeepDives from '../data/mysqlDeepDive'
 import { Button, Icon } from '../components/Shared'
 import ModuleShell, { readStored, saveProgress, SearchInput, SegmentedTabs } from '../components/ModuleShell'
 import sanitizeMarkup from '../utils/sanitizeMarkup'
@@ -476,6 +477,38 @@ function MySQLModule() {
                 <h2>{currentLesson.t}</h2>
                 <button type="button" className={`bookmark lesson-bookmark ${bookmarks.includes(currentLesson.t) ? 'saved' : ''}`} onClick={() => toggleBookmark(currentLesson.t)} aria-label={bookmarks.includes(currentLesson.t) ? 'Remove lesson bookmark' : 'Bookmark lesson'}><Icon name="bookmark" size={16} /><span>{bookmarks.includes(currentLesson.t) ? 'Saved' : 'Save lesson'}</span></button>
                 <div className="reference-content mysql-reference" onClick={onLessonClick} dangerouslySetInnerHTML={{ __html: sanitizeMarkup(currentLesson.b) }} />
+                {mysqlDeepDives[currentLesson.t] && (
+                  <details className="mysql-deep-study">
+                    <summary>Deep study: composite indexes and plan analysis</summary>
+                    <section>
+                      <h3>How the index serves the query</h3>
+                      {mysqlDeepDives[currentLesson.t].mechanics.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+                    </section>
+                    <section>
+                      <h3>Worked query</h3>
+                      <pre><code>{mysqlDeepDives[currentLesson.t].query}</code></pre>
+                      <p>Add this candidate index, then compare the plan before and after:</p>
+                      <pre><code>{mysqlDeepDives[currentLesson.t].index}</code></pre>
+                      <h4>Representative EXPLAIN output</h4>
+                      <pre><code>{mysqlDeepDives[currentLesson.t].explain}</code></pre>
+                      <p>{mysqlDeepDives[currentLesson.t].explainNotes}</p>
+                    </section>
+                    <section>
+                      <h3>Read the plan, not just the key name</h3>
+                      <div className="gap-deep-comparisons">
+                        {mysqlDeepDives[currentLesson.t].comparison.map(([label, explanation]) => (
+                          <article key={label}><b>{label}</b><p>{explanation}</p></article>
+                        ))}
+                      </div>
+                    </section>
+                    <section>
+                      <h3>Senior follow-ups</h3>
+                      {mysqlDeepDives[currentLesson.t].followUps.map(([question, answer]) => (
+                        <article className="gap-deep-followup" key={question}><h4>{question}</h4><p>{answer}</p></article>
+                      ))}
+                    </section>
+                  </details>
+                )}
                 {currentLesson.t.includes('JOIN visualizer') && (
                   <JoinVisualizer onRunQuery={loadExampleQuery} />
                 )}

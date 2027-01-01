@@ -589,6 +589,29 @@ function DesignModule({ initialType = 'hld' }) {
               <div className="gap-answer-block"><p className="eyebrow">Trade-offs</p><p>{item.tradeoffs}</p></div>
               <div className="gap-answer-block gap-trap"><p className="eyebrow">Failures and safeguards</p><p>{item.failure}</p></div>
               <div className="gap-answer-block gap-practice"><p className="eyebrow">Tests to propose</p><p>{item.tests}</p></div>
+              {item.deepDive && (
+                <details className="case-deep-study">
+                  <summary>Senior walkthrough: invariants, alternatives, and follow-ups</summary>
+                  <section>
+                    <h3>Worked design walkthrough</h3>
+                    <p>{item.deepDive.walkthrough}</p>
+                  </section>
+                  <section>
+                    <h3>Compare the design choices</h3>
+                    <div className="gap-deep-comparisons">
+                      {item.deepDive.comparisons.map(([label, explanation]) => (
+                        <article key={label}><b>{label}</b><p>{explanation}</p></article>
+                      ))}
+                    </div>
+                  </section>
+                  <section>
+                    <h3>Senior follow-ups</h3>
+                    {item.deepDive.followUps.map(([question, answer]) => (
+                      <article className="gap-deep-followup" key={question}><h4>{question}</h4><p>{answer}</p></article>
+                    ))}
+                  </section>
+                </details>
+              )}
             </article>
           ))}
         </section>

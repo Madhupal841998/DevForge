@@ -13,6 +13,18 @@ const casework = [
     failure: 'Provider throttling uses bounded exponential backoff and DLQ. Invalid addresses stop retrying. Queue age and delivery success are primary alarms.',
     code: 'async function deliver(message) {\n  const claim = await db.deliveryClaims.beginWithLease(message.idempotencyKey)\n  if (claim.state === \"sent\") return { status: \"duplicate\" }\n  if (claim.state === \"busy\") return { status: \"already-in-flight\" }\n\n  try {\n    const result = await provider.send(message.payload, {\n      idempotencyKey: message.idempotencyKey,\n      timeoutMs: 2500,\n    })\n    await db.deliveryClaims.markSent(claim.id, result.providerId)\n    return { status: \"sent\" }\n  } catch (error) {\n    await db.deliveryClaims.releaseForRetry(claim.id)\n    await db.deliveryAttempts.scheduleRetry(message.id, nextBackoff(message.attempt), error)\n    throw error\n  }\n}',
     tests: 'Duplicate event, provider timeout after provider accepted, tenant rate cap, invalid address, retry exhaustion, and delayed queue processing.',
+    deepDive: {
+      walkthrough: 'Start by writing the notification intent and idempotency key to an outbox in the same transaction as the business change. A relay publishes the outbox event; channel workers resolve preferences and templates, acquire a delivery lease, call the provider with a bounded timeout, then persist the provider receipt. If the process crashes after the provider accepts but before local success is stored, retry with the same provider idempotency key when supported and reconcile ambiguous outcomes instead of assuming exactly-once delivery.',
+      comparisons: [
+        ['Direct provider call in API request', 'Lower initial component count, but couples user latency and availability to provider latency and makes durable retry difficult.'],
+        ['Outbox plus channel queues', 'Adds eventual consistency and operations, while preserving the intent and isolating provider rate limits and failures.']
+      ],
+      followUps: [
+        ['How do you prevent losing an event between database commit and publish?', 'Commit the outbox row with the business transaction; publish asynchronously and mark it delivered only after broker acknowledgement.'],
+        ['What is the effect of at-least-once delivery?', 'Consumers must be idempotent and duplicate attempts visible; do not claim exactly-once effects from an external provider.'],
+        ['Which signal detects a stuck pipeline?', 'Queue age and oldest-message age, delivery success by channel/provider, retry rate, and DLQ growth.']
+      ]
+    },
   },
   {
     id: 'url-shortener',
@@ -28,6 +40,19 @@ const casework = [
     failure: 'Protect against open-redirect abuse, code enumeration, cache stampedes, database outage, and expired-link races.',
     code: 'async function redirect(code) {\n  let link = await cache.get(`link:${code}`)\n  if (!link) {\n    link = await db.links.findActive(code)\n    if (!link || link.expiresAt <= new Date()) return notFound()\n    await cache.set(`link:${code}`, link, { ttlSeconds: 120 })\n  }\n  clickEvents.tryPublish({ code, at: Date.now() })\n  return { status: 302, location: link.destination }\n}\n\n// Validate allowed URL schemes when creating the link; never accept javascript: URLs.',
     tests: 'Code collision, expired link, blocked scheme, cache miss, analytics outage, and high-volume hot-link redirect.',
+    deepDive: {
+      walkthrough: 'Treat link creation and redirect as different workloads. On creation, normalize and validate the destination, apply abuse controls, generate a collision-resistant code, and persist it under a uniqueness constraint; retry only a bounded number of collisions. On redirect, check a cache entry whose TTL cannot outlive the link expiry, fall back to the authoritative store, and emit the click asynchronously so analytics backpressure cannot delay the 302.',
+      comparisons: [
+        ['Synchronous click write', 'Simplifies immediate counts but adds latency and makes analytics storage a redirect dependency.'],
+        ['Asynchronous click event', 'Keeps redirect fast and tolerates eventual analytics, but needs durable buffering, deduplication policy, and lag monitoring.'],
+        ['Sequential IDs', 'Compact and easy to allocate but enumerable; random codes reduce predictability while requiring collision handling.']
+      ],
+      followUps: [
+        ['How do you avoid returning an expired cached link?', 'Bound cache TTL by remaining link lifetime and validate expiry on cache hits where correctness requires it.'],
+        ['What protects the redirect endpoint from abuse?', 'Destination validation at create time, rate limits, reputation checks, enumeration controls, and a fast deny/disable path.'],
+        ['Can click analytics be exact?', 'Define whether at-least-once events and approximate aggregation are acceptable; deduplicate by a chosen event identity if required.']
+      ]
+    },
   },
   {
     id: 'booking-system',
@@ -52,6 +77,19 @@ VALUES ('HoldCreated', :hold_id, :payload);
 COMMIT;
 -- Confirm uses a conditional HELD -> CONFIRMED transition and is idempotent.`,
     tests: 'Two users racing for the last seat, duplicate confirmation, payment timeout, expired hold, and worker crash between payment and booking.',
+    deepDive: {
+      walkthrough: 'Availability reads are advisory; the hold transaction is the linearization point. Use a conditional decrement or row lock and insert the hold atomically, then commit before contacting the payment provider. Confirm and expire must be competing conditional state transitions so only one wins. If payment authorization succeeds but the caller times out, retry with the same idempotency key and reconcile provider state before creating a second charge or releasing a paid reservation.',
+      comparisons: [
+        ['Cached availability', 'Scales search and can be briefly stale; never use it as the final authorization to sell a seat.'],
+        ['Atomic database hold', 'Serializes only the contested inventory update and provides an authoritative success/failure result.'],
+        ['Distributed lock around checkout', 'Adds lease expiry and lock-service failure modes; often unnecessary when a conditional database write can enforce the invariant.']
+      ],
+      followUps: [
+        ['Two buyers request the last seat at once. What invariant must hold?', 'Remaining capacity cannot fall below zero and at most one active hold can own the final unit.'],
+        ['Payment succeeds but confirmation response is lost. What happens on retry?', 'Use a stable payment idempotency key and make the HELD-to-CONFIRMED transition idempotent; reconcile ambiguous provider outcomes.'],
+        ['How do abandoned holds release inventory?', 'An expiry worker performs a conditional HELD-to-EXPIRED transition and releases stock exactly once, with metrics for delayed expiry.']
+      ]
+    },
   },
   {
     id: 'parking-lot-advanced',
@@ -67,6 +105,19 @@ COMMIT;
     failure: 'Payment failure keeps ticket open; duplicate exit is idempotent; abandoned claims expire; do not mark a spot free before payment/exit policy succeeds.',
     code: 'type SpotClass = \"compact\" | \"standard\" | \"accessible\"\ninterface PricingPolicy { quote(ticket: Ticket, exitAt: Date): Money }\n\nasync function claimSpot(tx, vehicle, gateId) {\n  const spot = await tx.spots.findFirstFreeForUpdate(vehicle.requiredClass)\n  if (!spot) return null\n  await tx.spots.markOccupied(spot.id, gateId)\n  const ticket = await tx.tickets.create({ spotId: spot.id, vehicleId: vehicle.id })\n  return { spot, ticket }\n}\n\n// Lock/conditional update and ticket creation must share one transaction.',
     tests: 'Parallel entry for one spot, incompatible vehicle, lost ticket, duplicate exit, failed payment, and pricing boundary at midnight.',
+    deepDive: {
+      walkthrough: 'The allocator must claim a compatible spot and create its ticket in one transaction. A candidate free spot can become occupied between selection and update, so use row locking or a conditional status update and retry another candidate on conflict. On exit, calculate a quote from the stored entry time and versioned pricing policy, collect payment idempotently, then close the ticket and release the assignment only when the chosen payment policy allows it.',
+      comparisons: [
+        ['In-memory allocator lock', 'Fast in one process but does not protect multiple gates, replicas, restarts, or failover.'],
+        ['Database conditional claim', 'Coordinates all gate processes and lets a uniqueness/transaction invariant prevent double assignment.'],
+        ['Strategy for pricing', 'Makes policy replaceable and testable without mixing fee rules into ticket lifecycle or gate orchestration.']
+      ],
+      followUps: [
+        ['How do you stop two gates assigning the same spot?', 'Lock or conditionally update the spot in persistent storage and enforce one active assignment with a uniqueness constraint.'],
+        ['What if payment succeeds but the exit service crashes?', 'Persist an idempotency key and payment reference, then resume or reconcile the close operation without charging again.'],
+        ['How should pricing policy changes affect an open ticket?', 'Store the policy/version or quote inputs applied at entry and define explicitly whether a later policy change is grandfathered.']
+      ]
+    },
   },
   {
     id: 'elevator-control',
@@ -82,6 +133,19 @@ COMMIT;
     failure: 'Door obstruction prevents movement; emergency stop overrides scheduling; failed elevator redistributes pending requests.',
     code: 'type Direction = \"up\" | \"down\" | \"idle\"\ntype State = \"idle\" | \"moving\" | \"door-open\" | \"out-of-service\"\n\nfunction score(car: Elevator, request: HallRequest): number {\n  if (car.state === \"out-of-service\" || car.load >= car.capacity) return Infinity\n  const reversalCost = car.direction !== \"idle\" && car.direction !== request.direction ? 100 : 0\n  return Math.abs(car.floor - request.floor) + reversalCost + car.load * 2\n}\n\nfunction assign(request: HallRequest, fleet: Elevator[]) {\n  return fleet.toSorted((a, b) => score(a, request) - score(b, request))[0] ?? null\n}',
     tests: 'Opposite-direction requests, capacity reached, door obstruction, elevator failure with queued stops, and duplicate button press.',
+    deepDive: {
+      walkthrough: 'Treat each elevator as a state machine driven by sensor events and commands, not as a scheduler-owned position variable. A hall request enters a bounded pending set; the scheduler filters out-of-service/full cars, scores eligible cars using direction and distance, and assigns the request. The controller issues movement commands, but only confirmed floor/door sensor events advance state and clear stops. A fault moves the car to an unavailable state and returns its unserved requests to scheduling.',
+      comparisons: [
+        ['Nearest-car dispatch', 'Easy to explain and often reasonable at low load, but can send cars away from their current sweep and increase total stops.'],
+        ['Direction-aware sweep', 'Keeps cars serving requests along their current direction; can improve throughput but may delay opposite-direction riders.'],
+        ['Central scheduler', 'Sees fleet-wide state, but must tolerate stale telemetry and isolate hardware control from dispatch policy.']
+      ],
+      followUps: [
+        ['How do you prevent repeated presses from creating duplicate work?', 'Deduplicate pending requests by floor/direction and make assignment updates idempotent.'],
+        ['What happens when a car fails while carrying queued stops?', 'Mark it unavailable, retain safety state, requeue unserved requests, and notify affected passengers/operators.'],
+        ['How would you measure scheduler quality?', 'Track wait and ride time percentiles, missed/expired requests, reversal count, utilization, and fairness across floors.']
+      ]
+    },
   },
   {
     id: 'inventory-reservation',
@@ -97,6 +161,19 @@ COMMIT;
     failure: 'Payment webhook duplication, expiration racing with payment success, and worker retries require conditional state transitions.',
     code: 'UPDATE inventory SET available = available - :qty\nWHERE sku = :sku AND available >= :qty;\n-- insert reservation in the same transaction',
     tests: 'Two concurrent reservations for final units, duplicate commit, expiry/payment race, cancellation after commit, and unknown SKU.',
+    deepDive: {
+      walkthrough: 'The stock check and decrement must be one atomic operation; a prior SELECT followed by an unconditional UPDATE is a race. Insert the reservation and outbox event in the same transaction as the decrement. Payment callbacks and expiry workers compete through a conditional state transition, so exactly one may move HELD to COMMITTED or RELEASED. A retry should return the existing reservation for the same order/idempotency key rather than decrement again.',
+      comparisons: [
+        ['Read availability then decrement', 'Looks correct in a single request but concurrent readers can both observe the last unit and oversell.'],
+        ['Conditional decrement plus reservation row', 'The database serializes the invariant and records why stock is unavailable.'],
+        ['Saga across inventory and payment', 'Avoids a distributed transaction; requires idempotent steps, compensation, and reconciliation for ambiguous outcomes.']
+      ],
+      followUps: [
+        ['How do you ensure two orders cannot reserve the final unit?', 'Use an atomic condition such as available >= quantity and require exactly one affected row in the same transaction as the reservation.'],
+        ['Expiry fires at the same time as payment success. Who wins?', 'A conditional transition from HELD chooses one winner; the loser reads final state and performs no duplicate side effect.'],
+        ['What changes for a very hot SKU?', 'Measure lock contention first; then consider queueing per SKU, partitioning, or preallocation while preserving a single authoritative inventory invariant.']
+      ]
+    },
   },
   {
     id: 'file-upload-workflow',
@@ -112,6 +189,20 @@ COMMIT;
     failure: 'Reject MIME/size mismatch, duplicate object events, malware, orphaned uploads, and processing timeout; grant downloads only when Ready.',
     code: 'if (file.status !== \"Uploaded\") throw new ConflictError()\nawait scanner.scan(file.objectKey)\nawait repository.transition(file.id, \"Scanning\", \"Ready\")',
     tests: 'Spoofed content type, duplicate event, scanner failure, expired upload intent, cross-tenant access, and partial multipart upload.',
+    deepDive: {
+      walkthrough: 'The API authorizes the tenant and creates a short-lived upload intent with expected size, checksum, and object key. The client uploads directly to a private bucket using a narrowly scoped signed request. Treat the object-created event as at-least-once: claim a processing job idempotently, verify the actual object metadata and checksum, scan and transform in quarantine, and transition to Ready only after successful validation. Downloads are authorized only for Ready objects.',
+      comparisons: [
+        ['Proxy bytes through application servers', 'Centralizes validation but consumes application bandwidth, memory, and connection capacity for large uploads.'],
+        ['Direct signed object upload', 'Scales byte transfer independently; the API must scope credentials, validate completion, and prevent access before scanning.'],
+        ['Inline scanning', 'Simple readiness semantics but ties upload latency to scanner availability and duration.'],
+        ['Queued scanning', 'Improves ingestion resilience while requiring explicit Pending/Scanning/Rejected states and status polling or notifications.']
+      ],
+      followUps: [
+        ['Why is the client-provided MIME type insufficient?', 'It is untrusted metadata; inspect file signatures/content and enforce size and format policy on the stored object.'],
+        ['How do duplicate object events avoid duplicate processing?', 'Use an idempotent job key based on upload/object version and conditional state transitions.'],
+        ['What stops a tenant reading another tenant’s object?', 'Authorize intent creation and download against tenant ownership; use private buckets and scoped keys/policies rather than client-supplied object paths.']
+      ]
+    }
   },
 ]
 

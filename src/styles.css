@@ -577,6 +577,23 @@ th { background: var(--surface-low); color: var(--on-surface-variant); font-size
 .gap-lab-diagram { border-radius: 10px; background: var(--surface-white); color: var(--primary); padding: 12px; font: 700 12px 'Source Code Pro', monospace; line-height: 1.7; }
 .gap-lab pre { max-width: 100%; overflow: auto; border-radius: 10px; background: var(--code-surface); color: var(--code-text); margin: 0; padding: 14px; }
 .gap-lab code { font: 12px/1.65 'Source Code Pro', monospace; white-space: pre; }
+.gap-deep-study, .mysql-deep-study { display: grid; gap: 14px; border: 1px solid var(--outline-variant); border-radius: 12px; background: var(--surface-high); padding: 16px; }
+.gap-deep-study > summary, .mysql-deep-study > summary { color: var(--primary); cursor: pointer; font-weight: 800; }
+.gap-deep-study section, .mysql-deep-study section { display: grid; gap: 10px; }
+.gap-deep-study h3, .mysql-deep-study h3 { margin: 0; }
+.gap-deep-study h4, .mysql-deep-study h4 { margin: 0; }
+.gap-deep-study p, .mysql-deep-study p { line-height: 1.65; }
+.gap-deep-study pre, .mysql-deep-study pre { max-width: 100%; overflow: auto; border-radius: 10px; background: var(--code-surface); color: var(--code-text); margin: 0; padding: 14px; }
+.gap-deep-study code, .mysql-deep-study code { font: 12px/1.65 'Source Code Pro', monospace; white-space: pre; }
+.gap-deep-comparisons { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.gap-deep-comparisons article, .gap-deep-followup { border: 1px solid var(--outline-variant); border-radius: 10px; background: var(--surface-white); padding: 12px; }
+.gap-deep-comparisons p, .gap-deep-followup p { margin-bottom: 0; }
+.gap-deep-followup { display: grid; gap: 6px; margin-top: 8px; }
+.case-deep-study { display: grid; gap: 14px; border: 1px solid var(--outline-variant); border-radius: 12px; background: var(--surface-high); padding: 16px; }
+.case-deep-study > summary { color: var(--primary); cursor: pointer; font-weight: 800; }
+.case-deep-study section { display: grid; gap: 10px; }
+.case-deep-study h3 { margin: 0; }
+.case-deep-study > section > p { line-height: 1.7; }
 .gap-cheatsheet { display: grid; gap: 12px; }
 .gap-cheatsheet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .gap-cheatsheet-card { border: 1px solid var(--outline-variant); border-radius: 14px; background: var(--surface-white); padding: 14px; }

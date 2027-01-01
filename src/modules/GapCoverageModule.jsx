@@ -4,6 +4,7 @@ import devopsCoverage from '../data/devopsCoverage'
 import ModuleShell, { readStored, saveProgress, SearchInput, SegmentedTabs } from '../components/ModuleShell'
 import { Button, Progress } from '../components/Shared'
 import { topicLab } from '../utils/gapLabs'
+import { getDeepStudy } from '../utils/deepStudy'
 
 export default function GapCoverageModule({ track }) {
   const curriculum = track === 'devops' ? devopsCoverage : gapCoverage[track]
@@ -33,6 +34,7 @@ export default function GapCoverageModule({ track }) {
     ? visibleTopics.find((topic) => topic.id === activeId) || visibleTopics[0] || null
     : visibleTopics.find((topic) => topic.id === activeId) || visibleTopics[0] || null
   const lab = active ? topicLab(track, active) : null
+  const deepStudy = active ? getDeepStudy(track, active) : null
   const completed = curriculum.topics.filter((topic) => progress[`${track}:${topic.id}`]?.status === 'completed').length
   const percent = Math.round((completed / curriculum.topics.length) * 100)
 
@@ -155,6 +157,37 @@ export default function GapCoverageModule({ track }) {
                     ? <pre><code>{lab.code}</code></pre>
                     : <p className="gap-practice-prompt">Implement the practice prompt above, then add a test for the common trap and one failure case.</p>}
                 </section>
+              )}
+              {deepStudy && (
+                <details className="gap-deep-study">
+                  <summary>Deep study: mechanics, comparison, worked example, follow-ups</summary>
+                  <section>
+                    <h3>Mechanics and execution model</h3>
+                    {deepStudy.mechanics.split('\n\n').map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+                  </section>
+                  <section>
+                    <h3>Compare the approaches</h3>
+                    <div className="gap-deep-comparisons">
+                      {deepStudy.comparison.map(([label, explanation]) => (
+                        <article key={label}><b>{label}</b><p>{explanation}</p></article>
+                      ))}
+                    </div>
+                  </section>
+                  <section>
+                    <h3>Worked example</h3>
+                    {lab?.code && <pre><code>{lab.code}</code></pre>}
+                    <p>{deepStudy.walkthrough}</p>
+                  </section>
+                  <section>
+                    <h3>Senior follow-ups</h3>
+                    {deepStudy.followUps.map(([question, answer]) => (
+                      <article className="gap-deep-followup" key={question}>
+                        <h4>{question}</h4>
+                        <p>{answer}</p>
+                      </article>
+                    ))}
+                  </section>
+                </details>
               )}
 
               <div className="complete-row">
