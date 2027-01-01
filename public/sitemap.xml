@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://devforge-roan.vercel.app/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/roadmap</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/coding</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/mysql</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/hld</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/lld</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/react</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/angular</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/aws</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/devops</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/node-advanced</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://devforge-roan.vercel.app/mock</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+</urlset>

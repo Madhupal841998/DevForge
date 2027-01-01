@@ -40,6 +40,7 @@ export default function GapCoverageModule({ track }) {
 
   const selectTopic = (topic) => {
     setActiveId(topic.id)
+    window.history.replaceState(null, '', `/${track}`)
     window.location.hash = `${track}/${topic.id}`
   }
 

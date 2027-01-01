@@ -485,6 +485,7 @@ function DesignModule({ initialType = 'hld' }) {
             setActiveId(design[value][0]?.id)
             const firstCase = designCasework.find((item) => item.type === value)
             setActiveCaseId(firstCase?.id)
+            window.history.replaceState(null, '', `/${value}`)
             window.location.hash = `${value}/${design[value][0]?.id}/topics`
           }} label="Design discipline" />
           <SegmentedTabs items={learningTabs} value={tab} onChange={(value) => {

@@ -26,6 +26,54 @@ const modules = [
   { id: 'mock', name: 'Mock', subtitle: 'Timed interview practice', icon: 'chat', total: 6 },
 ]
 
+const seoByView = {
+  dashboard: {
+    title: 'DevForge - Backend & Coding Interview Learning',
+    description: 'Practical backend engineering, coding, MySQL, system design, React, Angular, AWS, DevOps, and Node.js interview practice.',
+  },
+  roadmap: { title: 'Backend Engineering Roadmap', description: 'Follow a structured backend engineering roadmap covering programming, databases, APIs, architecture, testing, operations, and interviews.' },
+  coding: { title: 'Coding Interview Challenges', description: 'Practice coding challenges with clear prompts, hints, JavaScript starter code, test cases, and guided approaches.' },
+  mysql: { title: 'MySQL Lessons and SQL Practice', description: 'Learn MySQL queries, indexes, transactions, query plans, normalization, and SQL concepts with browser-based practice.' },
+  hld: { title: 'High-Level Design for Interviews', description: 'Study and practice HLD topics including scaling, caching, queues, databases, microservices, availability, and large-scale system design.' },
+  lld: { title: 'Low-Level Design and Object-Oriented Design', description: 'Practice SOLID principles, design patterns, UML, and object-oriented design case studies for technical interviews.' },
+  react: { title: 'React Interview Preparation', description: 'Learn React hooks, rendering, reconciliation, state, effects, performance, accessibility, testing, SSR, and hydration.' },
+  angular: { title: 'Angular and RxJS Interview Preparation', description: 'Study Angular components, signals, change detection, RxJS, routing, forms, dependency injection, and SSR.' },
+  aws: { title: 'AWS Interview Preparation', description: 'Learn AWS IAM, EC2, S3, VPC, databases, serverless, containers, networking, security, and cost optimization.' },
+  devops: { title: 'DevOps and Cloud Operations', description: 'Practice Linux, Git, Docker, Kubernetes, CI/CD, Terraform, monitoring, secrets, deployments, and incident response.' },
+  'node-advanced': { title: 'Advanced Node.js Interview Preparation', description: 'Study the Node.js event loop, streams, worker threads, buffers, authentication, queues, security, testing, and deployment.' },
+  mock: { title: 'Technical Mock Interview Practice', description: 'Run timed technical interview practice with behavioral, system design, coding, and backend questions.' },
+}
+
+function setSeoMetadata(view) {
+  const seo = seoByView[view] || seoByView.dashboard
+  const pathname = view === 'dashboard' ? '/' : `/${view}`
+  const canonicalUrl = `https://devforge-roan.vercel.app${pathname}`
+  document.title = `${seo.title} | DevForge`
+  const setMeta = (selector, attribute, value) => {
+    let element = document.head.querySelector(selector)
+    if (!element) {
+      element = document.createElement('meta')
+      const match = selector.match(/([a-z-]+)="([^"]+)"/)
+      if (match) element.setAttribute(match[1], match[2])
+      document.head.appendChild(element)
+    }
+    element.setAttribute(attribute, value)
+  }
+  setMeta('meta[name="description"]', 'content', seo.description)
+  setMeta('meta[property="og:title"]', 'content', `${seo.title} | DevForge`)
+  setMeta('meta[property="og:description"]', 'content', seo.description)
+  setMeta('meta[property="og:url"]', 'content', canonicalUrl)
+  setMeta('meta[name="twitter:title"]', 'content', `${seo.title} | DevForge`)
+  setMeta('meta[name="twitter:description"]', 'content', seo.description)
+  let canonical = document.head.querySelector('link[rel="canonical"]')
+  if (!canonical) {
+    canonical = document.createElement('link')
+    canonical.rel = 'canonical'
+    document.head.appendChild(canonical)
+  }
+  canonical.href = canonicalUrl
+}
+
 function readProgress() {
   const parse = (key, fallback = {}) => {
     try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback)) || fallback } catch { return fallback }
@@ -79,8 +127,14 @@ function useStoredState(key, initial) {
 }
 
 function App() {
-  const viewFromHash = () => window.location.hash.slice(1).split('/')[0] || 'dashboard'
-  const [view, setView] = useState(viewFromHash)
+  const viewFromLocation = () => {
+    const hashView = window.location.hash.slice(1).split('/')[0]
+    if (hashView && ['dashboard', 'roadmap', 'coding', 'mysql', 'hld', 'lld', 'react', 'angular', 'aws', 'devops', 'node-advanced', 'mock'].includes(hashView)) return hashView
+    const pathView = window.location.pathname.split('/').filter(Boolean)[0]
+    if (pathView && ['dashboard', 'roadmap', 'coding', 'mysql', 'hld', 'lld', 'react', 'angular', 'aws', 'devops', 'node-advanced', 'mock'].includes(pathView)) return pathView
+    return 'dashboard'
+  }
+  const [view, setView] = useState(viewFromLocation)
   const [theme, setTheme] = useStoredState('devforge-theme', 'light')
   const [streak, setStreak] = useState(readStreak)
   const [progress, setProgress] = useState(readProgress)
@@ -124,6 +178,16 @@ function App() {
 
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   useEffect(() => {
+    setSeoMetadata(view)
+    const syncSeo = () => setSeoMetadata(viewFromLocation())
+    window.addEventListener('hashchange', syncSeo)
+    window.addEventListener('popstate', syncSeo)
+    return () => {
+      window.removeEventListener('hashchange', syncSeo)
+      window.removeEventListener('popstate', syncSeo)
+    }
+  }, [view])
+  useEffect(() => {
     const closeSearchOnEscape = (event) => {
       if (event.key === 'Escape') setGlobalSearch('')
     }
@@ -132,23 +196,26 @@ function App() {
   }, [])
   useEffect(() => {
     const syncViewFromHash = () => {
-      const nextView = viewFromHash()
+      const nextView = viewFromLocation()
       setGlobalSearch('')
       if (nextView === 'interview-prep') {
-        window.history.replaceState(null, '', '#dashboard')
+        window.history.replaceState(null, '', '/')
         setView('dashboard')
         return
       }
       setView(nextView)
     }
     window.addEventListener('hashchange', syncViewFromHash)
-    if (!window.location.hash) window.history.replaceState(null, '', '#dashboard')
+    window.addEventListener('popstate', syncViewFromHash)
     syncViewFromHash()
-    return () => window.removeEventListener('hashchange', syncViewFromHash)
+    return () => {
+      window.removeEventListener('hashchange', syncViewFromHash)
+      window.removeEventListener('popstate', syncViewFromHash)
+    }
   }, [])
   const navigate = (nextView) => {
     setView(nextView)
-    window.location.hash = nextView
+    window.history.pushState(null, '', nextView === 'dashboard' ? '/' : `/${nextView}`)
   }
   useEffect(() => {
     const refresh = () => {
@@ -201,7 +268,8 @@ function App() {
           onNavigate={(result) => {
             setGlobalSearch('')
             setView(result.view)
-            window.location.hash = result.hash
+            window.history.pushState(null, '', result.view === 'dashboard' ? '/' : `/${result.view}`)
+            if (result.hash !== result.view) window.location.hash = result.hash
           }}
         />
         {view === 'dashboard'

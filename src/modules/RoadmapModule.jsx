@@ -713,7 +713,7 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
                   ['devops', 'DevOps', 'Docker, CI/CD, releases, operations'],
                   ['node-advanced', 'Node Advanced', 'Streams, workers, memory, resilience'],
                 ].map(([id, title, detail]) => (
-                  <button type="button" key={id} onClick={() => { window.location.hash = id }}>
+                  <button type="button" key={id} onClick={() => { window.history.pushState(null, '', `/${id}`); window.location.hash = id }}>
                     <b>{title}</b><small>{detail}</small><span>Open track →</span>
                   </button>
                 ))}
