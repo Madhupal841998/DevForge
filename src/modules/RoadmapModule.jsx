@@ -5,7 +5,13 @@ import roadmapData from '../data/backendRoadmap.json'
 import gapCoverage from '../data/gapCoverage.json'
 import devopsCoverage from '../data/devopsCoverage'
 import behavioralQuestions from '../data/behavioralQuestions.json'
-import { extendRoadmapCurriculum } from '../utils/roadmapCurriculum'
+import {
+  extendRoadmapCurriculum,
+  getRoadmapTopicProgress,
+  resolveRoadmapTopicIndex,
+  roadmapTopicHashIndex,
+} from '../utils/roadmapCurriculum'
+import { evaluateTechnicalStructure } from '../utils/interviewEvaluation'
 
 function escapeHtml(value = '') {
   return value
@@ -156,57 +162,12 @@ function findInterviewReference(question) {
   })
 }
 
-const localEvaluationStopWords = new Set([
-  'what', 'explain', 'should', 'would', 'when', 'with', 'from', 'this', 'that', 'your',
-  'they', 'them', 'then', 'than', 'have', 'into', 'about', 'there', 'their', 'which',
-  'name', 'does', 'give', 'each', 'call', 'used', 'using', 'must', 'only', 'also',
-])
-
-function localEvaluate(answer, modelAnswer, question) {
-  const normalize = (value) => value.toLowerCase()
-    .match(/[a-z][a-z-]{3,}/g)
-    ?.map((term) => term.replace(/ies$/, 'y').replace(/(ing|ed|es|s)$/, ''))
-    .filter((term) => !localEvaluationStopWords.has(term)) || []
-  const answerTerms = new Set(normalize(answer))
-  const terms = [...new Set([...normalize(question), ...normalize(modelAnswer)])]
-  const matched = terms.filter((term) => answerTerms.has(term))
-  const coverage = terms.length ? matched.length / terms.length : 0
-  const normalizedAnswer = normalize(answer)
-  const wordCount = answer.trim().split(/\s+/).length
-  const depth = Math.min(1, wordCount / 35)
-  const structure = /because|however|trade-?off|example|consider|first|then|failure|edge|risk|while/i.test(answer) ? 1 : 0.5
-  const clarity = Math.min(1, wordCount / 24)
-  const tradeoff = /trade.?off|however|instead of|rather than|cost|benefit|consistency|latency/i.test(answer) ? 1 : 0
-  const failureHandling = /failure|fail|retry|timeout|edge case|rollback|duplicate|outage|recovery/i.test(answer) ? 1 : 0
-  const example = /for example|e\.g\.|such as|in production|for instance|\b\d+\b|```/i.test(answer) ? 1 : 0
-  const correctness = Math.round((
-    coverage * 0.25
-    + depth * 0.15
-    + structure * 0.15
-    + tradeoff * 0.15
-    + failureHandling * 0.15
-    + example * 0.1
-    + clarity * 0.05
-  ) * 100)
-  const score = Math.max(0, Math.min(100, correctness))
-  return {
-    score,
-    breakdown: {
-      keywordCoverage: Math.round(coverage * 100),
-      answerDepth: Math.round(depth * 100),
-      structure: Math.round(structure * 100),
-      tradeoffs: Math.round(tradeoff * 100),
-      failureHandling: Math.round(failureHandling * 100),
-      examples: Math.round(example * 100),
-      clarity: Math.round(clarity * 100),
-    },
-    explanation: score >= 80
-      ? 'Strong structured heuristic: relevant terms, trade-offs, examples, and failure reasoning are present. This is not a semantic correctness review.'
-      : score >= 55
-        ? 'Partial structured heuristic: strengthen the mechanics, trade-offs, concrete example, and failure/edge-case reasoning. This score is not an AI judgment.'
-        : 'The offline rubric found limited evidence of depth. Explain how it works, why it matters, a concrete example, a trade-off, and one failure mode; it cannot judge semantic correctness.',
-    missingTerms: terms.filter((term) => !normalizedAnswer.includes(term)).slice(0, 8),
-  }
+function hasReviewableInterviewScore(attempt) {
+  const score = attempt?.result?.score
+  const source = attempt?.evaluationSource || attempt?.result?.evaluationSource || ''
+  return attempt?.type === 'interview'
+    && Number.isFinite(score)
+    && !source.toLowerCase().includes('technical heuristic')
 }
 
 function localEvaluateBehavioral(answer) {
@@ -350,8 +311,9 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
   const [mode, setMode] = useState(initialMode)
   const [search, setSearch] = useState('')
   const hashParts = window.location.hash.slice(1).split('/')
+  const initialTopicIndex = resolveRoadmapTopicIndex(curriculum, Number(hashParts[1]), Number(hashParts[2]) || 0)
   const [activePhase, setActivePhase] = useState(Number(hashParts[1]) || 0)
-  const [activeTopic, setActiveTopic] = useState(Number(hashParts[2]) || 0)
+  const [activeTopic, setActiveTopic] = useState(initialTopicIndex)
   const [progress, setProgress] = useState(readProgress)
   const [attemptHistory, setAttemptHistory] = useState(() => readStored('devforge-roadmap-attempts', []))
   const [interviewIndex, setInterviewIndex] = useState(0)
@@ -394,7 +356,7 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
 
   const phase = visiblePhases.find((item) => item.number === activePhase) || visiblePhases[0] || curriculum[0]
   const selectedTopic = phase?.topics[Math.min(activeTopic, phase.topics.length - 1)] || null
-  const phaseProgress = phase ? phase.topics.filter((topic) => progress[topic.id]?.status === 'completed').length : 0
+  const phaseProgress = phase ? phase.topics.filter((topic) => getRoadmapTopicProgress(progress, topic)?.status === 'completed').length : 0
   const phasePercent = phase ? Math.round((phaseProgress / phase.topics.length) * 100) : 0
 
   const selectPhase = (phaseNumber) => {
@@ -408,10 +370,10 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
     setMockSeconds(120)
     setAiError('')
     setAiStatus('')
-    window.location.hash = `roadmap/${phaseNumber}/0`
+    window.location.hash = `roadmap/${phaseNumber}/${roadmapTopicHashIndex(curriculum.find((item) => item.number === phaseNumber), 0)}`
   }
 
-  const topicProgress = progress[selectedTopic?.id]?.status
+  const topicProgress = getRoadmapTopicProgress(progress, selectedTopic)?.status
   const markTopic = (status) => {
     if (!selectedTopic) return
     const next = saveRoadmapProgress(selectedTopic.id, status)
@@ -533,10 +495,10 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
       if (aiSettings.provider === 'local-rubric') {
         result = question.level === 'Behavioral'
           ? localEvaluateBehavioral(interviewAnswer)
-          : localEvaluate(interviewAnswer, answerModel, question.question)
+          : evaluateTechnicalStructure(interviewAnswer)
         evaluationSource = question.level === 'Behavioral'
           ? 'STAR structure check (offline; not AI)'
-          : 'Built-in technical heuristic (not AI)'
+          : 'Offline structure checklist (not correctness-scored)'
       } else {
         result = await optionalAiEvaluate(interviewAnswer, answerModel, question.question, aiSettings, apiKey)
         evaluationSource = aiSettings.provider === 'ollama' ? `Ollama · ${aiSettings.model}` : `OpenAI-compatible · ${aiSettings.model}`
@@ -613,7 +575,7 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
   }
 
   const weakConcepts = attemptHistory
-    .filter((item) => item.result?.score < 70)
+    .filter((item) => hasReviewableInterviewScore(item) && item.result.score < 70)
     .reduce((counts, item) => {
       counts[item.topic] = (counts[item.topic] || 0) + 1
       return counts
@@ -703,7 +665,7 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
               </div>
             )}
             {visiblePhases.map((item) => {
-              const completed = item.topics.filter((topic) => progress[topic.id]?.status === 'completed').length
+              const completed = item.topics.filter((topic) => getRoadmapTopicProgress(progress, topic)?.status === 'completed').length
               const percent = Math.round((completed / item.topics.length) * 100)
               return (
                 <button type="button" className="roadmap-phase-card" key={item.id} onClick={() => { selectPhase(item.number); setMode('learn') }}>
@@ -775,12 +737,12 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
                   <Button onClick={() => {
                     const next = Math.max(0, activeTopic - 1)
                     setActiveTopic(next)
-                    window.location.hash = `roadmap/${phase.number}/${next}`
+                    window.location.hash = `roadmap/${phase.number}/${roadmapTopicHashIndex(phase, next)}`
                   }} disabled={activeTopic === 0}>← Previous topic</Button>
                   <Button variant="primary-button" onClick={() => {
                     const next = Math.min(phase.topics.length - 1, activeTopic + 1)
                     setActiveTopic(next)
-                    window.location.hash = `roadmap/${phase.number}/${next}`
+                    window.location.hash = `roadmap/${phase.number}/${roadmapTopicHashIndex(phase, next)}`
                   }} disabled={activeTopic === phase.topics.length - 1}>Next topic →</Button>
                 </div>
               </>
@@ -944,11 +906,11 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
                 {interviewResult && (
                   <article className="assessment-card interview-feedback">
                     <p className="eyebrow">Evaluation</p>
-                    <h2>{interviewResult.score}% · {interviewResult.score >= 80 ? 'Strong' : interviewResult.score >= 55 ? 'Needs improvement' : 'Revision required'}</h2>
+                    <h2>{interviewResult.score == null ? 'Answer structure checklist' : `${interviewResult.score}% · ${interviewResult.score >= 80 ? 'Strong' : interviewResult.score >= 55 ? 'Needs improvement' : 'Revision required'}`}</h2>
                     <p className="evaluation-source">{interviewResult.evaluationSource}</p>
                     <div className="score-breakdown">
                       {Object.entries(interviewResult.breakdown).map(([label, value]) => (
-                        <div key={label}><span>{label.replace(/([A-Z])/g, ' $1').trim()}</span><b>{value}%</b><Progress value={value} label={`${label}: ${value}%`} /></div>
+                        <div key={label}><span>{label.replace(/([A-Z])/g, ' $1').trim()}</span><b>{typeof value === 'boolean' ? value ? 'Present' : 'Add' : `${value}%`}</b>{typeof value === 'boolean' ? <span>{value ? 'Evidence phrase found' : 'No structure cue found'}</span> : <Progress value={value} label={`${label}: ${value}%`} />}</div>
                       ))}
                     </div>
                     <p>{interviewResult.explanation}</p>
@@ -999,8 +961,10 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
           </article>
           <article className="panel">
             <p className="eyebrow">Performance</p>
-            <h2>{attemptHistory.length ? `${Math.round(attemptHistory.reduce((sum, item) => sum + item.result.score, 0) / attemptHistory.length)}% average` : 'No attempts yet'}</h2>
-            <p>Complete interviews and topic assessments to build your performance history.</p>
+            <h2>{attemptHistory.some(hasReviewableInterviewScore)
+              ? `${Math.round(attemptHistory.filter(hasReviewableInterviewScore).reduce((sum, item) => sum + item.result.score, 0) / attemptHistory.filter(hasReviewableInterviewScore).length)}% average`
+              : attemptHistory.length ? 'Structure reviews saved' : 'No attempts yet'}</h2>
+            <p>Only scored AI and STAR-structure attempts contribute to the numeric average. Technical offline reviews are not scored.</p>
           </article>
           <article className="panel">
             <p className="eyebrow">Weak concepts</p>
@@ -1013,7 +977,9 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
             {attemptHistory.slice().reverse().map((attempt) => (
               <div className="history-item" key={attempt.id}>
                 <div><b>{attempt.topic}</b><span>{attempt.level} · {attempt.difficulty}</span></div>
-                <strong>{attempt.result.score}%</strong>
+                <strong>{hasReviewableInterviewScore(attempt)
+                  ? `${attempt.result.score}%`
+                  : Number.isFinite(attempt.result?.score) ? 'Legacy estimate' : 'Checklist'}</strong>
               </div>
             ))}
           </article>

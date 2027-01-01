@@ -37,11 +37,12 @@ DevForge is a browser-based learning platform for coding interview practice, SQL
 - **React / Angular:** Study framework-specific interview topics, common traps, and out-loud practice prompts.
 - **AWS / Node Advanced:** Review honest cloud and production-Node depth, trade-offs, and incident scenarios.
 - **DevOps:** Practice Linux, containers, CI/CD, deployment safety, observability, and recovery.
-- **System design casework:** Work through three HLD and four LLD cases with APIs, models, flows, code sketches, failure modes, and tests.
+- **System design casework:** Work through three HLD and four LLD cases with capacity estimates, architecture/state diagrams, APIs, models, code, failure modes, and tests. Assessments include a written design challenge.
 - **Mock:** Open timed interview practice directly from the main navigation.
-- **Cheat sheets and labs:** Use one-page memory guides, diagrams, and code labs for React, Angular, AWS, and Node Advanced.
+- **Cheat sheets and labs:** Use one-page memory guides, diagrams, and concrete code examples for every topic in React, Angular, AWS, DevOps, and Node Advanced.
 - **Global search and deep links:** Search across roadmap, framework, and design topics; open shareable hash-based topic locations.
-- **Assessments:** Write an answer from memory and use a transparent self-review checklist rather than trivial multiple-choice distractors.
+- **Assessments:** Write answers from memory and use transparent self-review checklists; design tracks include open-ended scenario challenges.
+- **Roadmap balance:** The 99 source fragments in Caching are grouped into 13 study units without dropping their lesson text; existing links and completion records continue to resolve.
 - **Progress:** Track completions, streaks, bookmarks, saved work, and learning milestones from the dashboard.
 
 ## SQL playground and data privacy
@@ -52,7 +53,7 @@ The SQL playground runs **SQLite in the browser** using `sql.js`. It accepts cus
 
 ## Mock interview evaluation
 
-The interview screen works offline with a built-in rubric heuristic. That fallback is explicitly labeled and is **not AI**; it checks answer length, structure, and vocabulary overlap, so it should not be treated as a semantic correctness score.
+The interview screen works offline with a built-in structure checklist. That fallback is explicitly labeled and is **not AI**; it does not assign a technical correctness score. Use the revealed model answer for self-review, or configure an AI evaluator for semantic feedback.
 
 For AI evaluation, install and run [Ollama](https://ollama.com/) locally, download a model such as `llama3.2` with `ollama pull llama3.2`, then choose **Evaluation settings → Ollama** in the interview screen and use **Test connection**. The default local endpoint is `http://localhost:11434`. An OpenAI-compatible endpoint can also be configured; any API key is held in page memory only and is not saved. AI evaluation sends the question, reference answer, and submitted answer to the configured endpoint. Provider failures are shown and do not silently turn into a rubric score.
 

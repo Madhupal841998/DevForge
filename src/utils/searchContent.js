@@ -1,3 +1,5 @@
+import { rebalanceRoadmapPhases } from './roadmapCurriculum.js'
+
 const trackEntries = [
   { track: 'react', title: 'React', terms: ['hooks', 'components', 'rendering', 'state'] },
   { track: 'angular', title: 'Angular', terms: ['rxjs', 'observables', 'change detection', 'forms', 'dependency injection'] },
@@ -42,14 +44,14 @@ export function searchContent(query, { roadmap, design, designCasework, gapCover
     }, `${title} ${terms.join(' ')} ${data ? stringsFrom(data).join(' ') : ''}`)
   })
 
-  roadmap?.phases?.forEach((phase) => {
+  rebalanceRoadmapPhases(roadmap?.phases || []).forEach((phase) => {
     phase.topics.forEach((topic, topicIndex) => {
       add({
         type: 'Roadmap',
         title: topic.title,
         detail: phase.title,
         view: 'roadmap',
-        hash: `roadmap/${phase.number}/${topicIndex}`,
+        hash: `roadmap/${phase.number}/${topic.sourceIndexes?.[0] ?? topicIndex}`,
       }, `${phase.title} ${topic.title} ${topic.markdown}`)
     })
   })

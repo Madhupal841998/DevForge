@@ -151,7 +151,9 @@ export default function GapCoverageModule({ track }) {
                 <section className="gap-lab">
                   <p className="eyebrow">Code / architecture lab</p>
                   <div className="gap-lab-diagram" aria-label="Lab diagram">{lab.diagram}</div>
-                  <pre><code>{lab.code}</code></pre>
+                  {lab.code
+                    ? <pre><code>{lab.code}</code></pre>
+                    : <p className="gap-practice-prompt">Implement the practice prompt above, then add a test for the common trap and one failure case.</p>}
                 </section>
               )}
 

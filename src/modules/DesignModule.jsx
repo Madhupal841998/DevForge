@@ -206,8 +206,15 @@ function FinalAssessment({ type, onFinish }) {
   const [answers, setAnswers] = useState([])
   const [index, setIndex] = useState(0)
   const [finished, setFinished] = useState(false)
+  const [scenarioMode, setScenarioMode] = useState(false)
+  const [scenarioAnswer, setScenarioAnswer] = useState('')
+  const [scenarioChecks, setScenarioChecks] = useState([])
+  const [scenarioSubmitted, setScenarioSubmitted] = useState(false)
+  const scenarios = designCasework.filter((item) => item.type === type)
+  const [scenarioId, setScenarioId] = useState(() => scenarios[0]?.id || '')
   const score = answers.reduce((sum, answer, questionIndex) => sum + (answer === questions[questionIndex]?.answerIndex ? 1 : 0), 0)
   const question = questions[index]
+  const scenario = scenarios.find((item) => item.id === scenarioId)
 
   const start = () => {
     setQuestions(pickRandomQuestions(total, type))
@@ -233,13 +240,77 @@ function FinalAssessment({ type, onFinish }) {
     onFinish(`final:${type}`, finalScore, total)
   }
 
+  if (scenarioMode && scenario) {
+    const criteria = [
+      'I translated the prompt into functional and non-functional requirements.',
+      'I estimated load/storage and stated assumptions.',
+      'I drew or described components, data ownership, and request flow.',
+      'I addressed consistency, failure recovery, and security.',
+      'I stated a trade-off and a measurable validation/test plan.',
+    ]
+    return (
+      <section className="assessment-card final-assessment case-challenge">
+        <p className="eyebrow">{type.toUpperCase()} timed-design challenge · no auto-grading</p>
+        <label className="interview-set-select">Scenario
+          <select value={scenarioId} onChange={(event) => {
+            setScenarioId(event.target.value)
+            setScenarioAnswer('')
+            setScenarioChecks([])
+            setScenarioSubmitted(false)
+          }}>
+            {scenarios.map((item) => <option value={item.id} key={item.id}>{item.title}</option>)}
+          </select>
+        </label>
+        <h3>{scenario.title}</h3>
+        <p>{scenario.requirements}</p>
+        <p><b>Capacity prompt:</b> {scenario.capacity}</p>
+        <p>Write a design from memory. Include requirements, capacity assumptions, APIs/data, a request or state flow, failure handling, and one trade-off.</p>
+        <textarea value={scenarioAnswer} onChange={(event) => setScenarioAnswer(event.target.value)} rows={12} placeholder="Write the design. Include concrete assumptions and the critical flow..." disabled={scenarioSubmitted} />
+        <fieldset className="self-review-checklist" disabled={scenarioSubmitted}>
+          <legend>Review your design against the constraints</legend>
+          {criteria.map((criterion) => (
+            <label key={criterion}>
+              <input
+                type="checkbox"
+                checked={scenarioChecks.includes(criterion)}
+                onChange={() => setScenarioChecks((current) => current.includes(criterion)
+                  ? current.filter((item) => item !== criterion)
+                  : [...current, criterion])}
+              />
+              <span>{criterion}</span>
+            </label>
+          ))}
+        </fieldset>
+        {scenarioSubmitted
+          ? <>
+            <p role="status">Design review complete: {scenarioChecks.length} of {criteria.length} criteria covered. This is not a correctness score.</p>
+            <details className="model-answer">
+              <summary>Compare with the design reference</summary>
+              <p><b>API:</b> {scenario.api}</p>
+              <p><b>Data model:</b> {scenario.model}</p>
+              <pre><code>{scenario.diagram}</code></pre>
+              <pre><code>{scenario.code}</code></pre>
+              <p><b>Trade-offs:</b> {scenario.tradeoffs}</p>
+              <p><b>Failure handling:</b> {scenario.failure}</p>
+              <p><b>Tests:</b> {scenario.tests}</p>
+            </details>
+          </>
+          : <Button variant="primary-button" disabled={scenarioAnswer.trim().length < 120} onClick={() => setScenarioSubmitted(true)}>Review my design</Button>}
+        <Button onClick={() => { setScenarioMode(false); setScenarioAnswer(''); setScenarioChecks([]); setScenarioSubmitted(false) }}>Back to quiz</Button>
+      </section>
+    )
+  }
+
   if (!questions.length || finished) {
     return (
       <section className="assessment-card final-assessment">
         <p className="eyebrow">{type.toUpperCase()} final assessment</p>
         <h3>{finished ? `Your score: ${score} / ${total}` : `${total} questions · ${target} to pass`}</h3>
         <p>{finished ? (score >= target ? 'You passed. Keep the concepts fresh with another round.' : 'Review your topics and try a fresh randomized set.') : `Questions are selected from ${type === 'hld' ? 'the HLD lesson and common-mistake quizzes' : 'the original LLD quiz and case-study banks'}.`}</p>
-        <Button variant="primary-button" onClick={start}>{finished ? 'Try another set' : 'Start the test'}</Button>
+        <div className="roadmap-actions">
+          <Button variant="primary-button" onClick={start}>{finished ? 'Try another set' : 'Start the test'}</Button>
+          <Button onClick={() => { setScenarioMode(true); setScenarioAnswer(''); setScenarioChecks([]); setScenarioSubmitted(false) }}>Start scenario design challenge</Button>
+        </div>
       </section>
     )
   }
@@ -505,9 +576,12 @@ function DesignModule({ initialType = 'hld' }) {
             <article className="lesson-card large design-casework-card" key={item.id}>
               <h2>{item.title}</h2>
               <div className="gap-answer-block"><p className="eyebrow">Requirements and constraints</p><p>{item.requirements}</p></div>
+              <div className="gap-answer-block"><p className="eyebrow">Capacity estimate</p><p>{item.capacity}</p></div>
               <div className="gap-answer-block"><p className="eyebrow">API sketch</p><p>{item.api}</p></div>
               <div className="gap-answer-block"><p className="eyebrow">Data model / classes</p><p>{item.model}</p></div>
               <div className="gap-lab">
+                <p className="eyebrow">Architecture / state diagram</p>
+                <pre><code>{item.diagram}</code></pre>
                 <p className="eyebrow">Request / state flow</p>
                 <div className="gap-lab-diagram">{item.flow}</div>
                 <pre><code>{item.code}</code></pre>
@@ -542,16 +616,20 @@ function DesignModule({ initialType = 'hld' }) {
 
       {tab === 'assessment' && (
         <section className="assessment-bank">
-          <div className="assessment-bank-intro"><p className="eyebrow">Practice what you know</p><h2>Design case-study assessment</h2><p>These questions are drawn from the original LLD exercise bank. Complete each short quiz to see your score and explanations.</p></div>
-          {assessments.map((question, index) => (
-            <QuizGroup
-              key={`assessment-${index}`}
-              id={`case:${index}`}
-              title={`Case study ${index + 1}`}
-              questions={[question]}
-              onFinish={recordQuiz}
-            />
-          ))}
+          <div className="assessment-bank-intro"><p className="eyebrow">Practice what you know</p><h2>Design assessments</h2><p>Start with a scenario design challenge that requires assumptions, capacity math, architecture, trade-offs, failures, and tests. Foundational recall checks are optional below.</p></div>
+          <FinalAssessment key={`final-${type}`} type={type} onFinish={recordQuiz} />
+          <details className="assessment-quick-checks">
+            <summary>Foundational quick-recall checks ({assessments.length})</summary>
+            {assessments.map((question, index) => (
+              <QuizGroup
+                key={`assessment-${index}`}
+                id={`case:${index}`}
+                title={`Case study ${index + 1}`}
+                questions={[question]}
+                onFinish={recordQuiz}
+              />
+            ))}
+          </details>
         </section>
       )}
 

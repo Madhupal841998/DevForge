@@ -2,7 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { extendRoadmapCurriculum } from '../src/utils/roadmapCurriculum.js'
+import {
+  extendRoadmapCurriculum,
+  getRoadmapTopicProgress,
+  rebalanceRoadmapPhases,
+  resolveRoadmapTopicIndex,
+} from '../src/utils/roadmapCurriculum.js'
 import gapCoverage from '../src/data/gapCoverage.json' with { type: 'json' }
 import devopsCoverage from '../src/data/devopsCoverage.js'
 import behavioralQuestions from '../src/data/behavioralQuestions.json' with { type: 'json' }
@@ -30,6 +35,21 @@ test('master roadmap contains every phase heading from 0 through 25', async () =
   }
 })
 
+test('caching sections are grouped without losing source lessons or old deep links', async () => {
+  const source = JSON.parse(await readFile(path.resolve('src/data/backendRoadmap.json'), 'utf8'))
+  const phases = rebalanceRoadmapPhases(source.phases)
+  const caching = phases.find((phase) => phase.number === 14)
+  assert.equal(caching.topics.length, 13)
+  assert.deepEqual(caching.topics.flatMap((topic) => topic.sourceIndexes), Array.from({ length: 99 }, (_, index) => index))
+  assert.equal(resolveRoadmapTopicIndex(phases, 14, 38), 3)
+  assert.match(caching.topics[3].markdown, /Cache Stampede/)
+  assert.equal(getRoadmapTopicProgress({}, caching.topics[1]), undefined)
+  assert.equal(getRoadmapTopicProgress({ 'phase-14-topic-21': { status: 'completed' } }, caching.topics[1]).status, 'in_progress')
+  assert.equal(getRoadmapTopicProgress({ 'phase-14-group-17': { status: 'completed' } }, caching.topics[1]).status, 'completed')
+  assert.equal(phases.find((phase) => phase.number === 11).topics.length, 7)
+  assert.equal(phases.find((phase) => phase.number === 4).topics.length, 8)
+})
+
 test('expanded roadmap brings framework, operations, and behavioral topics into the roadmap', async () => {
   const source = JSON.parse(await readFile(path.resolve('src/data/backendRoadmap.json'), 'utf8'))
   const curriculum = extendRoadmapCurriculum(source.phases, gapCoverage, devopsCoverage, behavioralQuestions)
@@ -40,6 +60,7 @@ test('expanded roadmap brings framework, operations, and behavioral topics into 
   assert.equal(curriculum.find((phase) => phase.track === 'angular').topics.length, 30)
   assert.equal(curriculum.find((phase) => phase.track === 'aws').topics.length, 26)
   assert.equal(curriculum.find((phase) => phase.track === 'node-advanced').topics.length, 20)
+  assert.equal(curriculum.find((phase) => phase.number === 14).topics.length, 13)
 })
 
 test('interview gap curriculum covers React, Angular, AWS and Node', async () => {
