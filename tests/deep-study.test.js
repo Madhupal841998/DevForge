@@ -38,6 +38,43 @@ test('senior deep dives explain Node scheduling, Angular OnPush, and IAM evaluat
   assert.match(iam.walkthrough, /kms:GenerateDataKey/)
 })
 
+test('RxJS operators, React memoization, and VPC studies are topic-specific', () => {
+  const cases = [
+    {
+      track: 'angular',
+      id: 'operators',
+      mechanics: /concatMap queues inner work in order/,
+      walkthrough: /Catch an individual request failure inside switchMap/,
+      comparison: /exhaustMap/,
+    },
+    {
+      track: 'react',
+      id: 'memo',
+      mechanics: /shallow per prop using Object\.is/,
+      walkthrough: /React Profiler/,
+      comparison: /State colocation/,
+    },
+    {
+      track: 'aws',
+      id: 'vpc',
+      mechanics: /most specific matching route wins/,
+      walkthrough: /per-AZ NAT routes/,
+      comparison: /VPC endpoint/,
+    },
+  ]
+
+  for (const item of cases) {
+    const topic = gapCoverage[item.track].topics.find((candidate) => candidate.id === item.id)
+    const study = getDeepStudy(item.track, topic)
+    const wordCount = `${study.mechanics} ${study.walkthrough} ${study.comparison.flat().join(' ')} ${study.followUps.flat().join(' ')}`.split(/\s+/).length
+    assert.ok(wordCount > 250, `${item.track}:${item.id} should provide a substantial bespoke guide`)
+    assert.match(study.mechanics, item.mechanics)
+    assert.match(study.walkthrough, item.walkthrough)
+    assert.match(study.comparison.flat().join(' '), item.comparison)
+    assert.doesNotMatch(study.walkthrough, /Use this lab as a worked example/)
+  }
+})
+
 test('MySQL index lesson has a worked composite-index plan and interpretation', () => {
   const lesson = mysqlDeepDives['54. Indexes and EXPLAIN']
   assert.ok(lesson.mechanics.join(' ').split(/\s+/).length > 150)

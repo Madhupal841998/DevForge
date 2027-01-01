@@ -1,4 +1,64 @@
 const guides = {
+  'react:memo': {
+    mechanics: [
+      'React.memo wraps a function component and can skip rendering it when its incoming props compare equal to the previous render. By default, the comparison is shallow per prop using Object.is: two objects with the same fields but different references are different, while the same object reference compares equal. It is a performance optimization, not a semantic guarantee that React will never render the component.',
+      'A memoized child can still render because its own state changed, a context it reads changed, or React chose to render it. A parent render with a newly created object, array, callback, or JSX child often defeats the default comparison. Stabilize a prop only when profiling shows that the child work matters: useMemo for a costly stable value and useCallback for a callback whose identity is part of the boundary. Do not freeze application state merely to preserve a reference.',
+      'Memoization works best when the component boundary has stable, minimal props and expensive child work. If the component is cheap, the shallow comparison can cost as much as rendering. Custom comparators must compare every prop that affects output or behavior; ignoring a callback change can preserve a stale closure. React Compiler can automatically optimize many components in supported configurations, so check project setup before adding manual memoization broadly.',
+      'A common list pattern passes a stable item and stable event callback to a memoized row. If each row receives a new wrapper object or inline callback on every parent render, shallow equality fails and all rows render. First measure with the React Profiler, then fix the identity that actually changes instead of wrapping every component.'
+    ],
+    comparison: [
+      ['React.memo', 'Can skip a parent-driven render when all incoming props compare equal; local state and consumed context still update the component.'],
+      ['useMemo', 'Caches a calculated value between renders while dependencies remain equal; useful when calculation cost or prop identity is material.'],
+      ['useCallback', 'Caches a function identity while dependencies remain equal; useful when passing it across a measured memoized boundary or using it as a dependency.'],
+      ['State colocation', 'Often removes the unnecessary parent render entirely and is simpler than adding memoization around a broad tree.']
+    ],
+    walkthrough: 'Use the React Profiler on a searchable product list and confirm the parent updates on each keystroke. If each row renders expensive charts, wrap ProductRow in memo and pass product plus onSelect. Keep products stable unless product data changes; define onSelect with useCallback only if its dependency list is stable and the Profiler confirms it was invalidating rows. If rows still render, inspect changing props and context. Verify behavior when product data, selection, and callback dependencies change; a custom comparator must not hide any of those changes.',
+    followUps: [
+      ['Why does React.memo not stop a context-driven render?', 'The component subscribes to that context; a changed context value is an independent reason to render, even when props compare equal.'],
+      ['When can a custom comparator cause a correctness bug?', 'If it ignores a prop that changes rendered output or a callback that captures new state, React can keep displaying stale data or invoke stale behavior.'],
+      ['How do you decide whether to memoize a component?', 'Use the Profiler to establish repeated expensive renders, identify which prop identity changes, make the smallest boundary stable, and compare the profile after the change.']
+    ]
+  },
+  'angular:operators': {
+    mechanics: [
+      'Flattening operators define what happens when an outer Observable (such as user actions) emits while work from a previous emission is still active. The choice is a concurrency and cancellation policy, not just syntax. switchMap unsubscribes from the prior inner subscription and observes the newest one; mergeMap runs multiple inner subscriptions concurrently; concatMap queues inner work in order; exhaustMap ignores new outer emissions until the current inner completes.',
+      'Unsubscription is not universal rollback. Angular HttpClient requests are generally aborted when their subscription is canceled, but a server may already have processed a mutation. For create/payment/save operations, client cancellation does not prove that the side effect did not happen; use idempotency keys and server-side state transitions where duplicate effects matter.',
+      'mergeMap concurrency can be bounded with its concurrency parameter, but completion order may differ from input order. concatMap preserves order while allowing its queue to grow if production is faster than processing. exhaustMap is useful for suppressing repeated submit clicks, but it deliberately discards emissions while busy. switchMap is suited to latest-value reads such as typeahead, where older results are no longer relevant.',
+      'Place debounceTime and distinctUntilChanged before switchMap for search to reduce requests; put catchError inside the projected request when one failed request should not terminate the outer search stream. Keep takeUntilDestroyed downstream to end the composed subscription with the component lifecycle.'
+    ],
+    comparison: [
+      ['switchMap', 'Latest wins; cancels the previous inner subscription. Good for search/read requests where stale results are unwanted.'],
+      ['mergeMap', 'Run concurrently; completion order can vary. Good for independent work, with explicit concurrency limits when needed.'],
+      ['concatMap', 'Queue and run one at a time in input order. Good for ordered writes, but the backlog can grow under sustained overload.'],
+      ['exhaustMap', 'Ignore new outer values while one inner operation is active. Good for duplicate-submit suppression, not for events that must all be processed.']
+    ],
+    walkthrough: 'For a typeahead, emit query changes, debounce briefly, remove duplicate terms, then switchMap each term to HttpClient search. If “cat” is still in flight when “cater” arrives, unsubscribe from the cat request and render only the latest result. Catch an individual request failure inside switchMap and return a visible error-state value so the outer stream remains able to process the next term. For a payment submit, do not copy this pattern blindly: ignoring or canceling a client request cannot reverse a payment already accepted by the server.',
+    followUps: [
+      ['Why can catchError after switchMap stop future searches?', 'It handles the error at the outer composed stream; if it replaces the stream with a one-shot fallback, the original outer subscription may complete. Catch inside the projection to isolate each request failure.'],
+      ['When is concatMap dangerous?', 'When arrivals exceed processing rate, queued inner work can accumulate without bound and cause long delays or memory pressure.'],
+      ['Does switchMap guarantee that an old server-side write did not happen?', 'No. It cancels the client subscription/request where supported; the server may already have committed. Use idempotency and authoritative server state for mutations.']
+    ]
+  },
+  'aws:vpc': {
+    mechanics: [
+      'A VPC is a regional, logically isolated IPv4/IPv6 network with a CIDR range. Subnets are AZ-scoped slices of that range. Each subnet is associated with a route table; the most specific matching route wins, and a route target determines where matching traffic is sent. A subnet is not public merely because of its name or because an instance has a public address.',
+      'A public IPv4 subnet normally has a route to an Internet Gateway (IGW), and the resource needs a public IPv4 address or other supported public addressing plus security rules for direct internet communication. A private application subnet has no direct IGW route. For outbound IPv4 internet access, its route commonly targets a NAT Gateway placed in a public subnet; the NAT subnet itself needs an IGW route. NAT allows initiated outbound connections and their return traffic, not unsolicited inbound connections to private tasks.',
+      'Deploy NAT per AZ when availability and cross-AZ data cost matter: if one AZ-local NAT fails, workloads in another AZ can retain egress. Private workloads that only need AWS services can use appropriate VPC endpoints (gateway endpoints for supported services such as S3/DynamoDB, interface endpoints for many others) to avoid public internet egress. DNS resolution, security groups, NACLs, and endpoint policies remain separate parts of reachability and authorization.',
+      'A common three-tier design puts the load balancer in public subnets, application tasks in private subnets, and the database in isolated/private subnets with no general internet route. Security groups express workload-to-workload permissions: clients to ALB listener, ALB to app target, and app to database port. Routes establish a possible network path; security controls and service policies still decide whether the connection/request is allowed.'
+    ],
+    comparison: [
+      ['Public subnet', 'Associated route table has a route to an IGW; resources also need suitable public addressing and security rules for internet reachability.'],
+      ['Private subnet with NAT egress', 'No direct IGW route for instances; outbound IPv4 internet traffic is translated by NAT in a public subnet.'],
+      ['Isolated subnet', 'No general internet route; use private service connectivity/endpoints where required and keep dependencies explicit.'],
+      ['VPC endpoint', 'Private path to supported AWS services; endpoint type, route/policy, DNS, and security group rules must match the service and access pattern.']
+    ],
+    walkthrough: 'For an ALB → ECS → RDS application, attach the ALB to public subnets across AZs with an IGW route. Put ECS tasks in private subnets; permit inbound app traffic only from the ALB security group. Put RDS in DB subnets and permit its port only from the ECS security group. Add per-AZ NAT routes only if tasks need outbound internet access; otherwise prefer required VPC endpoints. Check each subnet route table, DNS, NACL return ports, security groups, and RDS subnet-group/AZ placement when a connection fails.',
+    followUps: [
+      ['Does a public subnet make every resource inside it internet-accessible?', 'No. A route to an IGW is only one part; the resource needs public addressing and permissive-enough security controls, and the service must listen on that path.'],
+      ['What fails if private subnets in two AZs share one NAT Gateway?', 'The NAT becomes a single-AZ egress dependency and cross-AZ traffic can add cost/latency; per-AZ NAT improves failure isolation at additional fixed cost.'],
+      ['When can a VPC endpoint replace NAT?', 'When the workload only needs supported AWS services reachable through that endpoint; arbitrary public internet destinations still need an egress design.']
+    ]
+  },
   'react:effect-lifecycle': {
     mechanics: [
       'Render must stay pure: React may render more than once, and a render is not proof that its DOM was committed. Effects run after commit to synchronize with something outside React, such as a subscription, timer, browser API, or network request.',
