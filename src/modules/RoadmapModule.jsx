@@ -259,8 +259,8 @@ async function optionalAiEvaluate(answer, modelAnswer, question, settings, apiKe
   return parseEvaluation(text)
 }
 
-export default function RoadmapModule() {
-  const [mode, setMode] = useState('roadmap')
+export default function RoadmapModule({ initialMode = 'roadmap' }) {
+  const [mode, setMode] = useState(initialMode)
   const [search, setSearch] = useState('')
   const hashParts = window.location.hash.slice(1).split('/')
   const [activePhase, setActivePhase] = useState(Number(hashParts[1]) || 0)
@@ -292,7 +292,7 @@ export default function RoadmapModule() {
     const needle = search.trim().toLowerCase()
     if (!needle) return curriculum
     return curriculum.filter((phase) =>
-      `${phase.title} ${phase.fallbackName} ${phase.markdown} ${phase.topics.map((topic) => topic.title).join(' ')}`.toLowerCase().includes(needle)
+      `${phase.title} ${phase.fallbackName} ${phase.topics.map((topic) => topic.title).join(' ')}`.toLowerCase().includes(needle)
     )
   }, [search])
 
@@ -630,6 +630,12 @@ export default function RoadmapModule() {
             <Progress value={Math.round((overallCompleted / overallTopics) * 100)} label="Overall roadmap completion" />
           </div>
           <div className="roadmap-phase-grid">
+            {!visiblePhases.length && (
+              <div className="empty-state roadmap-empty-search">
+                <b>No roadmap phases or topics match "{search.trim()}".</b>
+                <small>Try a shorter term such as React, caching, Node, MySQL, HLD, or AWS.</small>
+              </div>
+            )}
             {visiblePhases.map((item) => {
               const completed = item.topics.filter((topic) => progress[topic.id]?.status === 'completed').length
               const percent = Math.round((completed / item.topics.length) * 100)
@@ -642,10 +648,32 @@ export default function RoadmapModule() {
               )
             })}
           </div>
+          {!search.trim() && (
+            <section className="roadmap-cross-track">
+              <div className="section-heading compact">
+                <div><p className="eyebrow">Gap coverage</p><h2>Connected practice tracks</h2></div>
+              </div>
+              <div className="roadmap-cross-track-grid">
+                {[
+                  ['react', 'React', 'Hooks, rendering, state, Next.js'],
+                  ['angular', 'Angular', 'RxJS, change detection, forms, DI'],
+                  ['aws', 'AWS', 'Compute, storage, networking, IAM'],
+                  ['node-advanced', 'Node Advanced', 'Streams, workers, memory, resilience'],
+                ].map(([id, title, detail]) => (
+                  <button type="button" key={id} onClick={() => { window.location.hash = id }}>
+                    <b>{title}</b><small>{detail}</small><span>Open track →</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
       {(mode === 'learn' || mode === 'assessment' || mode === 'interview') && (
+        !visiblePhases.length ? (
+          <div className="empty-state"><b>No roadmap content matches "{search.trim()}".</b><small>Clear search or try Node, React, AWS, MySQL, or system design.</small></div>
+        ) : (
         <div className={`roadmap-workspace ${mode === 'interview' ? 'interview-only' : ''}`}>
           {mode !== 'interview' && <aside className="roadmap-phase-list">
             <div className="roadmap-list-heading"><span>Learning path</span><small>{phasePercent}%</small></div>
@@ -899,6 +927,7 @@ export default function RoadmapModule() {
             )}
           </section>
         </div>
+        )
       )}
 
       {mode === 'history' && (

@@ -320,16 +320,32 @@ function QuizGroup({ id, title, questions, onFinish }) {
 }
 
 function DesignModule({ initialType = 'hld' }) {
-  const [type, setType] = useState(initialType)
+  const hashParts = window.location.hash.slice(1).split('/')
+  const hashType = hashParts[0] === 'lld' ? 'lld' : hashParts[0] === 'hld' ? 'hld' : initialType
+  const [type, setType] = useState(hashType)
   const [tab, setTab] = useState('topics')
   const [search, setSearch] = useState('')
-  const [activeId, setActiveId] = useState(design[initialType][0]?.id)
+  const [activeId, setActiveId] = useState(() => hashParts[1] || design[hashType][0]?.id)
   const [recallIndex, setRecallIndex] = useState(0)
   const [recallFlipped, setRecallFlipped] = useState(false)
   const [recallRatings, setRecallRatings] = useState(() => readStored('dp-fc', {}))
   const [bookmarks, setBookmarks] = useState(() => readStored('devforge-bookmarks', []))
   const [completedTopics, setCompletedTopics] = useState(() => readStored('devforge-design-topics', []))
   const [quizResults, setQuizResults] = useState(() => readStored('devforge-design-results', {}))
+
+  useEffect(() => {
+    const syncDesignHash = () => {
+      const parts = window.location.hash.slice(1).split('/')
+      if (!['hld', 'lld'].includes(parts[0])) return
+      setType(parts[0])
+      const topicId = parts[1]
+      if (topicId && design[parts[0]].some((topic) => topic.id === topicId)) setActiveId(topicId)
+      if (parts[2]) setTab(parts[2])
+    }
+    window.addEventListener('hashchange', syncDesignHash)
+    syncDesignHash()
+    return () => window.removeEventListener('hashchange', syncDesignHash)
+  }, [])
 
   const topics = useMemo(() => design[type].filter((topic) => {
     const needle = search.trim().toLowerCase()
@@ -389,8 +405,15 @@ function DesignModule({ initialType = 'hld' }) {
       ]}
       actions={
         <div className="design-toolbar">
-          <SegmentedTabs items={typeTabs} value={type} onChange={(value) => { setType(value); setActiveId(design[value][0]?.id) }} label="Design discipline" />
-          <SegmentedTabs items={learningTabs} value={tab} onChange={setTab} label="Design learning mode" />
+          <SegmentedTabs items={typeTabs} value={type} onChange={(value) => {
+            setType(value)
+            setActiveId(design[value][0]?.id)
+            window.location.hash = `${value}/${design[value][0]?.id}/topics`
+          }} label="Design discipline" />
+          <SegmentedTabs items={learningTabs} value={tab} onChange={(value) => {
+            setTab(value)
+            window.location.hash = `${type}/${activeId || design[type][0]?.id}/${value}`
+          }} label="Design learning mode" />
         </div>
       }
     >
@@ -402,7 +425,10 @@ function DesignModule({ initialType = 'hld' }) {
               {topics.map((topic, index) => {
                 const heading = topicHeadings.get(topic.id) || { title: topic.title, badge: '' }
                 return (
-                  <button type="button" className={`topic-link ${activeTopic?.id === topic.id ? 'active' : ''}`} key={topic.id} onClick={() => setActiveId(topic.id)}>
+                  <button type="button" className={`topic-link ${activeTopic?.id === topic.id ? 'active' : ''}`} key={topic.id} onClick={() => {
+                    setActiveId(topic.id)
+                    window.location.hash = `${type}/${topic.id}/topics`
+                  }}>
                     <span>{completedTopics.includes(`${type}:${topic.id}`) ? '✓' : String(index + 1).padStart(2, '0')}</span>
                     <div className="topic-link-label">
                       <b>{heading.title}</b>

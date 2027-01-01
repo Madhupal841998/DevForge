@@ -6,6 +6,7 @@ const MySQLModule = lazy(() => import('./modules/MySQLModule'))
 const DesignModule = lazy(() => import('./modules/DesignModule'))
 const RoadmapModule = lazy(() => import('./modules/RoadmapModule'))
 const GapCoverageModule = lazy(() => import('./modules/GapCoverageModule'))
+import gapCoverage from './data/gapCoverage.json'
 
 const modules = [
   { id: 'roadmap', name: 'Roadmap', subtitle: '26-phase curriculum', icon: 'network', total: 26 },
@@ -17,6 +18,7 @@ const modules = [
   { id: 'angular', name: 'Angular', subtitle: 'RxJS & architecture', icon: 'network', total: 30 },
   { id: 'aws', name: 'AWS', subtitle: 'Cloud foundations', icon: 'network', total: 25 },
   { id: 'node-advanced', name: 'Node Advanced', subtitle: 'Production Node.js', icon: 'code', total: 20 },
+  { id: 'mock', name: 'Mock', subtitle: 'Timed interview practice', icon: 'chat', total: 6 },
 ]
 
 function readProgress() {
@@ -76,6 +78,49 @@ function App() {
   const [theme, setTheme] = useStoredState('devforge-theme', 'light')
   const [streak, setStreak] = useState(readStreak)
   const [progress, setProgress] = useState(readProgress)
+  const [globalSearch, setGlobalSearch] = useState('')
+  const [globalResults, setGlobalResults] = useState([])
+
+  useEffect(() => {
+    const needle = globalSearch.trim().toLowerCase()
+    if (needle.length < 2) {
+      setGlobalResults([])
+      return undefined
+    }
+    let cancelled = false
+    Promise.all([
+      import('./data/backendRoadmap.json'),
+      import('./data/design.json'),
+    ]).then(([roadmapModule, designModule]) => {
+      if (cancelled) return
+      const roadmap = roadmapModule.default
+      const design = designModule.default
+      const results = []
+      roadmap.phases.forEach((phase) => {
+        phase.topics.forEach((topic) => {
+          if (`${phase.title} ${topic.title} ${topic.markdown.slice(0, 500)}`.toLowerCase().includes(needle)) {
+            results.push({ type: 'Roadmap', title: topic.title, detail: phase.title, view: 'roadmap', hash: `roadmap/${phase.number}/${phase.topics.indexOf(topic)}` })
+          }
+        })
+      })
+      Object.entries(gapCoverage).forEach(([track, trackData]) => {
+        trackData.topics.forEach((topic) => {
+          if (`${topic.title} ${topic.summary} ${topic.answer}`.toLowerCase().includes(needle)) {
+            results.push({ type: track, title: topic.title, detail: trackData.title, view: track, hash: `${track}/${topic.id}` })
+          }
+        })
+      })
+      ['hld', 'lld'].forEach((type) => {
+        design[type].forEach((topic) => {
+          if (`${topic.title} ${topic.text}`.toLowerCase().includes(needle)) {
+            results.push({ type: type.toUpperCase(), title: topic.title, detail: 'System design studio', view: type, hash: `${type}/${topic.id}` })
+          }
+        })
+      })
+      setGlobalResults(results.slice(0, 12))
+    })
+    return () => { cancelled = true }
+  }, [globalSearch])
 
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   useEffect(() => {
@@ -141,11 +186,12 @@ function App() {
 
       <main className="main-content">
         {view === 'dashboard'
-          ? <Dashboard setView={navigate} progress={progress} streak={streak} theme={theme} setTheme={setTheme} />
+          ? <Dashboard setView={navigate} progress={progress} streak={streak} theme={theme} setTheme={setTheme} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch} globalResults={globalResults} />
           : <Suspense fallback={<div className="module-loading"><span className="loading-dot" />Loading learning module…</div>}>
               {view === 'coding' && <CodingModule />}
               {view === 'mysql' && <MySQLModule />}
               {view === 'roadmap' && <RoadmapModule />}
+              {view === 'mock' && <RoadmapModule key="mock" initialMode="interview" />}
               {(view === 'hld' || view === 'lld') && <DesignModule key={view} initialType={view} />}
               {['react', 'angular', 'aws', 'node-advanced'].includes(view) && <GapCoverageModule key={view} track={view} />}
             </Suspense>}
@@ -162,7 +208,7 @@ function App() {
   )
 }
 
-function Dashboard({ setView, progress, streak, theme, setTheme }) {
+function Dashboard({ setView, progress, streak, theme, setTheme, globalSearch, setGlobalSearch, globalResults }) {
   const today = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
   const allDone = progress.coding + progress.mysql + progress.hld + progress.lld + progress.roadmap
     + (progress.react || 0) + (progress.angular || 0) + (progress.aws || 0)
@@ -196,6 +242,38 @@ function Dashboard({ setView, progress, streak, theme, setTheme }) {
           <div className="streak-icon"><Icon name="flame" size={24} /></div>
           <div><p className="eyebrow">Current streak</p><strong>{streak} days</strong><p>Keep a steady learning rhythm</p></div>
         </article>
+      </section>
+
+      <section className="global-search-panel">
+        <label className="global-search-box">
+          <Icon name="search" size={18} />
+          <span className="sr-only">Search all DevForge content</span>
+          <input
+            value={globalSearch}
+            onChange={(event) => setGlobalSearch(event.target.value)}
+            placeholder="Search React, Angular, AWS, Node, HLD, LLD, or roadmap topics"
+          />
+        </label>
+        {globalSearch.trim().length >= 2 && (
+          <div className="global-search-results" role="region" aria-label="Global search results">
+            {globalResults.map((result) => (
+              <button
+                type="button"
+                key={`${result.view}:${result.hash}:${result.title}`}
+                onClick={() => {
+                  setGlobalSearch('')
+                  setView(result.view)
+                  window.location.hash = result.hash
+                }}
+              >
+                <span>{result.type}</span>
+                <b>{result.title}</b>
+                <small>{result.detail}</small>
+              </button>
+            ))}
+            {!globalResults.length && <p className="empty-sidebar">No content matches "{globalSearch.trim()}".</p>}
+          </div>
+        )}
       </section>
 
       <section>
