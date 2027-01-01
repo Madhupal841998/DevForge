@@ -2,6 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { extendRoadmapCurriculum } from '../src/utils/roadmapCurriculum.js'
+import gapCoverage from '../src/data/gapCoverage.json' with { type: 'json' }
+import devopsCoverage from '../src/data/devopsCoverage.js'
+import behavioralQuestions from '../src/data/behavioralQuestions.json' with { type: 'json' }
 
 test('roadmap corpus has the master guide and all detailed phase ranges', async () => {
   const roadmap = JSON.parse(await readFile(path.resolve('src/data/backendRoadmap.json'), 'utf8'))
@@ -24,6 +28,18 @@ test('master roadmap contains every phase heading from 0 through 25', async () =
   for (let number = 0; number <= 25; number += 1) {
     assert.ok(roadmap.phases.some((phase) => phase.number === number), `Missing phase ${number}`)
   }
+})
+
+test('expanded roadmap brings framework, operations, and behavioral topics into the roadmap', async () => {
+  const source = JSON.parse(await readFile(path.resolve('src/data/backendRoadmap.json'), 'utf8'))
+  const curriculum = extendRoadmapCurriculum(source.phases, gapCoverage, devopsCoverage, behavioralQuestions)
+  assert.equal(curriculum.length, 30)
+  assert.equal(curriculum.find((phase) => phase.number === 21).topics.length, 20)
+  assert.equal(curriculum.find((phase) => phase.number === 25).topics.length, 14)
+  assert.equal(curriculum.find((phase) => phase.track === 'react').topics.length, 30)
+  assert.equal(curriculum.find((phase) => phase.track === 'angular').topics.length, 30)
+  assert.equal(curriculum.find((phase) => phase.track === 'aws').topics.length, 26)
+  assert.equal(curriculum.find((phase) => phase.track === 'node-advanced').topics.length, 20)
 })
 
 test('interview gap curriculum covers React, Angular, AWS and Node', async () => {

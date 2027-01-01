@@ -4,6 +4,7 @@ import hldFlows from '../data/design-hld-flows.json'
 import hldQuizzes from '../data/design-hld-quizzes.json'
 import quizzes from '../data/design-quizzes.json'
 import assessments from '../data/design-assessments.json'
+import designCasework from '../data/designCasework'
 import { Button, Icon } from '../components/Shared'
 import ModuleShell, { readStored, saveProgress, SearchInput, SegmentedTabs } from '../components/ModuleShell'
 import sanitizeMarkup from '../utils/sanitizeMarkup'
@@ -15,6 +16,7 @@ const typeTabs = [
 
 const learningTabs = [
   { id: 'topics', label: 'Topics' },
+  { id: 'casework', label: 'Deep case studies' },
   { id: 'recall', label: 'Recall cards' },
   { id: 'assessment', label: 'Assessments' },
   { id: 'cheatsheet', label: 'Cheat sheet' },
@@ -326,6 +328,7 @@ function DesignModule({ initialType = 'hld' }) {
   const [tab, setTab] = useState('topics')
   const [search, setSearch] = useState('')
   const [activeId, setActiveId] = useState(() => hashParts[1] || design[hashType][0]?.id)
+  const [activeCaseId, setActiveCaseId] = useState(() => hashParts[1]?.replace(/^case-/, '') || designCasework.find((item) => item.type === hashType)?.id)
   const [recallIndex, setRecallIndex] = useState(0)
   const [recallFlipped, setRecallFlipped] = useState(false)
   const [recallRatings, setRecallRatings] = useState(() => readStored('dp-fc', {}))
@@ -340,6 +343,7 @@ function DesignModule({ initialType = 'hld' }) {
       setType(parts[0])
       const topicId = parts[1]
       if (topicId && design[parts[0]].some((topic) => topic.id === topicId)) setActiveId(topicId)
+      if (topicId?.startsWith('case-')) setActiveCaseId(topicId.slice(5))
       if (parts[2]) setTab(parts[2])
     }
     window.addEventListener('hashchange', syncDesignHash)
@@ -408,6 +412,8 @@ function DesignModule({ initialType = 'hld' }) {
           <SegmentedTabs items={typeTabs} value={type} onChange={(value) => {
             setType(value)
             setActiveId(design[value][0]?.id)
+            const firstCase = designCasework.find((item) => item.type === value)
+            setActiveCaseId(firstCase?.id)
             window.location.hash = `${value}/${design[value][0]?.id}/topics`
           }} label="Design discipline" />
           <SegmentedTabs items={learningTabs} value={tab} onChange={(value) => {
@@ -471,6 +477,47 @@ function DesignModule({ initialType = 'hld' }) {
             </section>
           ) : <div className="empty-state"><Icon name="search" /><b>No topics found.</b><span>Try another search term.</span></div>}
         </div>
+      )}
+
+      {tab === 'casework' && (
+        <section className="design-casework">
+          <div className="assessment-bank-intro">
+            <p className="eyebrow">{type.toUpperCase()} interview practice</p>
+            <h2>End-to-end design cases</h2>
+            <p>Work through requirements, APIs, data models, request flows, failure modes, and trade-offs—not just definitions.</p>
+          </div>
+          <nav className="design-casework-nav" aria-label={`${type.toUpperCase()} case studies`}>
+            {designCasework.filter((item) => item.type === type).map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                className={activeCaseId === item.id ? 'active' : ''}
+                onClick={() => {
+                  setActiveCaseId(item.id)
+                  window.location.hash = `${type}/case-${item.id}/casework`
+                }}
+              >
+                {item.title}
+              </button>
+            ))}
+          </nav>
+          {designCasework.filter((item) => item.type === type && item.id === activeCaseId).map((item) => (
+            <article className="lesson-card large design-casework-card" key={item.id}>
+              <h2>{item.title}</h2>
+              <div className="gap-answer-block"><p className="eyebrow">Requirements and constraints</p><p>{item.requirements}</p></div>
+              <div className="gap-answer-block"><p className="eyebrow">API sketch</p><p>{item.api}</p></div>
+              <div className="gap-answer-block"><p className="eyebrow">Data model / classes</p><p>{item.model}</p></div>
+              <div className="gap-lab">
+                <p className="eyebrow">Request / state flow</p>
+                <div className="gap-lab-diagram">{item.flow}</div>
+                <pre><code>{item.code}</code></pre>
+              </div>
+              <div className="gap-answer-block"><p className="eyebrow">Trade-offs</p><p>{item.tradeoffs}</p></div>
+              <div className="gap-answer-block gap-trap"><p className="eyebrow">Failures and safeguards</p><p>{item.failure}</p></div>
+              <div className="gap-answer-block gap-practice"><p className="eyebrow">Tests to propose</p><p>{item.tests}</p></div>
+            </article>
+          ))}
+        </section>
       )}
 
       {tab === 'recall' && (

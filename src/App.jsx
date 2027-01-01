@@ -1,22 +1,27 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Button, Card, Icon, PageHeader, Progress } from './components/Shared'
+import gapCoverage from './data/gapCoverage.json'
+import devopsCoverage from './data/devopsCoverage'
+import behavioralQuestions from './data/behavioralQuestions.json'
+import designCasework from './data/designCasework'
+import { searchContent } from './utils/searchContent'
 
 const CodingModule = lazy(() => import('./modules/CodingModule'))
 const MySQLModule = lazy(() => import('./modules/MySQLModule'))
 const DesignModule = lazy(() => import('./modules/DesignModule'))
 const RoadmapModule = lazy(() => import('./modules/RoadmapModule'))
 const GapCoverageModule = lazy(() => import('./modules/GapCoverageModule'))
-import gapCoverage from './data/gapCoverage.json'
 
 const modules = [
-  { id: 'roadmap', name: 'Roadmap', subtitle: '26-phase curriculum', icon: 'network', total: 26 },
+  { id: 'roadmap', name: 'Roadmap', subtitle: '30-phase curriculum', icon: 'network', total: 30 },
   { id: 'coding', name: 'Coding', subtitle: 'Daily challenges', icon: 'code', total: 816 },
   { id: 'mysql', name: 'MySQL', subtitle: 'Learn & practice', icon: 'database', total: 265 },
   { id: 'hld', name: 'HLD', subtitle: 'System design', icon: 'network', total: 44 },
   { id: 'lld', name: 'LLD', subtitle: 'Object design', icon: 'boxes', total: 15 },
   { id: 'react', name: 'React', subtitle: 'Hooks & performance', icon: 'code', total: 30 },
   { id: 'angular', name: 'Angular', subtitle: 'RxJS & architecture', icon: 'network', total: 30 },
-  { id: 'aws', name: 'AWS', subtitle: 'Cloud foundations', icon: 'network', total: 25 },
+  { id: 'aws', name: 'AWS', subtitle: 'Cloud foundations', icon: 'network', total: 26 },
+  { id: 'devops', name: 'DevOps', subtitle: 'Delivery & reliability', icon: 'network', total: 20 },
   { id: 'node-advanced', name: 'Node Advanced', subtitle: 'Production Node.js', icon: 'code', total: 20 },
   { id: 'mock', name: 'Mock', subtitle: 'Timed interview practice', icon: 'chat', total: 6 },
 ]
@@ -43,6 +48,7 @@ function readProgress() {
     react: Object.values(gapProgress).filter((item) => item?.track === 'react' && item.status === 'completed').length,
     angular: Object.values(gapProgress).filter((item) => item?.track === 'angular' && item.status === 'completed').length,
     aws: Object.values(gapProgress).filter((item) => item?.track === 'aws' && item.status === 'completed').length,
+    devops: Object.values(gapProgress).filter((item) => item?.track === 'devops' && item.status === 'completed').length,
     'node-advanced': Object.values(gapProgress).filter((item) => item?.track === 'node-advanced' && item.status === 'completed').length,
   }
 }
@@ -80,44 +86,36 @@ function App() {
   const [progress, setProgress] = useState(readProgress)
   const [globalSearch, setGlobalSearch] = useState('')
   const [globalResults, setGlobalResults] = useState([])
+  const [globalSearchState, setGlobalSearchState] = useState('idle')
 
   useEffect(() => {
     const needle = globalSearch.trim().toLowerCase()
     if (needle.length < 2) {
       setGlobalResults([])
+      setGlobalSearchState('idle')
       return undefined
     }
     let cancelled = false
+    setGlobalSearchState('loading')
+    setGlobalResults([])
     Promise.all([
       import('./data/backendRoadmap.json'),
       import('./data/design.json'),
-    ]).then(([roadmapModule, designModule]) => {
+      import('./data/mysql.json'),
+    ]).then(([roadmapModule, designModule, mysqlModule]) => {
       if (cancelled) return
-      const roadmap = roadmapModule.default
-      const design = designModule.default
-      const results = []
-      roadmap.phases.forEach((phase) => {
-        phase.topics.forEach((topic) => {
-          if (`${phase.title} ${topic.title} ${topic.markdown.slice(0, 500)}`.toLowerCase().includes(needle)) {
-            results.push({ type: 'Roadmap', title: topic.title, detail: phase.title, view: 'roadmap', hash: `roadmap/${phase.number}/${phase.topics.indexOf(topic)}` })
-          }
-        })
-      })
-      Object.entries(gapCoverage).forEach(([track, trackData]) => {
-        trackData.topics.forEach((topic) => {
-          if (`${topic.title} ${topic.summary} ${topic.answer}`.toLowerCase().includes(needle)) {
-            results.push({ type: track, title: topic.title, detail: trackData.title, view: track, hash: `${track}/${topic.id}` })
-          }
-        })
-      })
-      ['hld', 'lld'].forEach((type) => {
-        design[type].forEach((topic) => {
-          if (`${topic.title} ${topic.text}`.toLowerCase().includes(needle)) {
-            results.push({ type: type.toUpperCase(), title: topic.title, detail: 'System design studio', view: type, hash: `${type}/${topic.id}` })
-          }
-        })
-      })
-      setGlobalResults(results.slice(0, 12))
+      setGlobalResults(searchContent(needle, {
+        roadmap: roadmapModule.default,
+        design: designModule.default,
+        designCasework,
+        gapCoverage,
+        devopsCoverage,
+        behavioralQuestions,
+        mysql: mysqlModule.default,
+      }))
+      setGlobalSearchState('ready')
+    }).catch(() => {
+      if (!cancelled) setGlobalSearchState('error')
     })
     return () => { cancelled = true }
   }, [globalSearch])
@@ -185,15 +183,26 @@ function App() {
       </aside>
 
       <main className="main-content">
+        <GlobalSearch
+          value={globalSearch}
+          onChange={setGlobalSearch}
+          results={globalResults}
+          state={globalSearchState}
+          onNavigate={(result) => {
+            setGlobalSearch('')
+            setView(result.view)
+            window.location.hash = result.hash
+          }}
+        />
         {view === 'dashboard'
-          ? <Dashboard setView={navigate} progress={progress} streak={streak} theme={theme} setTheme={setTheme} globalSearch={globalSearch} setGlobalSearch={setGlobalSearch} globalResults={globalResults} />
+          ? <Dashboard setView={navigate} progress={progress} streak={streak} theme={theme} setTheme={setTheme} />
           : <Suspense fallback={<div className="module-loading"><span className="loading-dot" />Loading learning module…</div>}>
               {view === 'coding' && <CodingModule />}
               {view === 'mysql' && <MySQLModule />}
               {view === 'roadmap' && <RoadmapModule />}
               {view === 'mock' && <RoadmapModule key="mock" initialMode="interview" />}
               {(view === 'hld' || view === 'lld') && <DesignModule key={view} initialType={view} />}
-              {['react', 'angular', 'aws', 'node-advanced'].includes(view) && <GapCoverageModule key={view} track={view} />}
+              {['react', 'angular', 'aws', 'devops', 'node-advanced'].includes(view) && <GapCoverageModule key={view} track={view} />}
             </Suspense>}
       </main>
 
@@ -208,11 +217,35 @@ function App() {
   )
 }
 
-function Dashboard({ setView, progress, streak, theme, setTheme, globalSearch, setGlobalSearch, globalResults }) {
+function GlobalSearch({ value, onChange, results, state, onNavigate }) {
+  return (
+    <section className="global-search-panel">
+      <label className="global-search-box">
+        <Icon name="search" size={18} />
+        <span className="sr-only">Search all DevForge content</span>
+        <input value={value} onChange={(event) => onChange(event.target.value)} placeholder="Search React, Angular, SQL, AWS, HLD, LLD, or roadmap topics" />
+      </label>
+      {value.trim().length >= 2 && (
+        <div className="global-search-results" role="region" aria-label="Global search results">
+          {state === 'loading' && <p role="status">Searching learning content…</p>}
+          {state === 'error' && <p role="alert">Search could not load course content. Try again.</p>}
+          {results.map((result) => (
+            <button type="button" key={`${result.view}:${result.hash}:${result.title}`} onClick={() => onNavigate(result)}>
+              <span>{result.type}</span><b>{result.title}</b><small>{result.detail}</small>
+            </button>
+          ))}
+          {state === 'ready' && !results.length && <p className="empty-sidebar">No content matches "{value.trim()}".</p>}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Dashboard({ setView, progress, streak, theme, setTheme }) {
   const today = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
   const allDone = progress.coding + progress.mysql + progress.hld + progress.lld + progress.roadmap
     + (progress.react || 0) + (progress.angular || 0) + (progress.aws || 0)
-    + (progress['node-advanced'] || 0)
+    + (progress.devops || 0) + (progress['node-advanced'] || 0)
   const badges = [
     { title: 'First step', detail: 'Complete any learning item', mark: '01', unlocked: allDone >= 1 },
     { title: 'Practice builder', detail: 'Solve five challenges', mark: '05', unlocked: progress.coding >= 5 },
@@ -234,7 +267,7 @@ function Dashboard({ setView, progress, streak, theme, setTheme, globalSearch, s
           <div>
             <p className="eyebrow inverse">Daily focus</p>
             <h2>Choose your next challenge</h2>
-            <p>Continue where you left off across all four learning paths.</p>
+            <p>Continue where you left off across all your learning paths.</p>
           </div>
           <Button variant="secondary-button" onClick={() => setView('coding')}>Open coding challenges <span>→</span></Button>
         </article>
@@ -242,38 +275,6 @@ function Dashboard({ setView, progress, streak, theme, setTheme, globalSearch, s
           <div className="streak-icon"><Icon name="flame" size={24} /></div>
           <div><p className="eyebrow">Current streak</p><strong>{streak} days</strong><p>Keep a steady learning rhythm</p></div>
         </article>
-      </section>
-
-      <section className="global-search-panel">
-        <label className="global-search-box">
-          <Icon name="search" size={18} />
-          <span className="sr-only">Search all DevForge content</span>
-          <input
-            value={globalSearch}
-            onChange={(event) => setGlobalSearch(event.target.value)}
-            placeholder="Search React, Angular, AWS, Node, HLD, LLD, or roadmap topics"
-          />
-        </label>
-        {globalSearch.trim().length >= 2 && (
-          <div className="global-search-results" role="region" aria-label="Global search results">
-            {globalResults.map((result) => (
-              <button
-                type="button"
-                key={`${result.view}:${result.hash}:${result.title}`}
-                onClick={() => {
-                  setGlobalSearch('')
-                  setView(result.view)
-                  window.location.hash = result.hash
-                }}
-              >
-                <span>{result.type}</span>
-                <b>{result.title}</b>
-                <small>{result.detail}</small>
-              </button>
-            ))}
-            {!globalResults.length && <p className="empty-sidebar">No content matches "{globalSearch.trim()}".</p>}
-          </div>
-        )}
       </section>
 
       <section>
@@ -300,7 +301,7 @@ function Dashboard({ setView, progress, streak, theme, setTheme, globalSearch, s
         <Card>
           <div className="section-heading compact"><div><p className="eyebrow">Your workspace</p><h2>Pick up a reference</h2></div></div>
           <div className="quick-links">
-            <button onClick={() => setView('roadmap')}><Icon name="network" /><span><b>Backend Roadmap</b><small>All 26 phases, lessons, quizzes, and mock interviews</small></span><i>→</i></button>
+            <button onClick={() => setView('roadmap')}><Icon name="network" /><span><b>Backend Roadmap</b><small>30 phases, lessons, self-reviews, and mock interviews</small></span><i>→</i></button>
             <button onClick={() => setView('coding')}><Icon name="code" /><span><b>Daily Challenge</b><small>Problems, editor, timer, and test feedback</small></span><i>→</i></button>
             <button onClick={() => setView('mysql')}><Icon name="database" /><span><b>MySQL Lab</b><small>MySQL lessons, browser-only SQL practice, and exercises</small></span><i>→</i></button>
             <button onClick={() => setView('hld')}><Icon name="network" /><span><b>Design Playground</b><small>LLD, HLD, recall cards, and cheat sheet</small></span><i>→</i></button>

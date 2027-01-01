@@ -1,0 +1,72 @@
+[
+  {
+    "question": "Tell me about a time you disagreed with a teammate on a technical decision.",
+    "round": "Behavioral · Collaboration",
+    "modelAnswer": "Use STAR: give concise context, explain your responsibility, describe the evidence and discussion, then state the decision and outcome. Show how you committed after the decision.",
+    "followUps": [{"question":"What evidence changed your view or theirs?","answer":"Name a metric, experiment, constraint, or user requirement rather than claiming the disagreement simply ended."}],
+    "redFlags": "Blaming the teammate or describing disagreement without a decision or result."
+  },
+  {
+    "question": "Describe a production incident you helped resolve.",
+    "round": "Behavioral · Ownership",
+    "modelAnswer": "Use STAR and separate containment from root-cause work. Explain impact, your role, the mitigation, verification, and the prevention added afterward.",
+    "followUps": [{"question":"How did you decide whether to roll back?","answer":"Compare user impact, reversibility, confidence in the fix, and time to recovery."}],
+    "redFlags": "Claiming there was no user impact without evidence or skipping verification."
+  },
+  {
+    "question": "Tell me about a mistake you made and what you changed afterward.",
+    "round": "Behavioral · Learning",
+    "modelAnswer": "Own a specific mistake, its impact, your correction, and the process or technical safeguard that prevents recurrence.",
+    "followUps": [{"question":"How do you know the change worked?","answer":"Describe a test, metric, review, or later outcome that verifies improvement."}],
+    "redFlags": "Disguising a strength as a weakness or blaming the process entirely."
+  },
+  {
+    "question": "Describe a time you had to deliver with an unclear or changing requirement.",
+    "round": "Behavioral · Ambiguity",
+    "modelAnswer": "Explain how you clarified the goal, surfaced assumptions, proposed a small reversible plan, communicated risk, and adapted when requirements changed.",
+    "followUps": [{"question":"Which assumption proved wrong?","answer":"Identify the assumption and how early feedback reduced its cost."}],
+    "redFlags": "Building a large solution before validating the requirement."
+  },
+  {
+    "question": "Tell me about a time you improved a process or system without being asked.",
+    "round": "Behavioral · Initiative",
+    "modelAnswer": "Describe the observed problem, why it mattered, how you aligned with stakeholders, the smallest useful intervention, and measurable impact.",
+    "followUps": [{"question":"How did you avoid distracting from committed work?","answer":"State the scope, tradeoff, and how you got agreement on priority."}],
+    "redFlags": "Presenting unapproved changes as initiative or giving no measurable outcome."
+  },
+  {
+    "question": "Describe a time you received difficult feedback.",
+    "round": "Behavioral · Growth",
+    "modelAnswer": "State the feedback neutrally, what you learned, what behavior changed, and how you checked whether the change helped.",
+    "followUps": [{"question":"What would the person giving feedback say changed?","answer":"Give a concrete behavior or collaboration outcome."}],
+    "redFlags": "Arguing the feedback was invalid without reflection."
+  },
+  {
+    "question": "Tell me about a time you helped a teammate succeed.",
+    "round": "Behavioral · Mentoring",
+    "modelAnswer": "Explain the teammate's goal, how you adapted your support, what they accomplished independently, and what you learned about mentoring.",
+    "followUps": [{"question":"How did you avoid taking over the work?","answer":"Describe asking questions, pairing, and leaving ownership with the teammate."}],
+    "redFlags": "Taking credit for another person's work."
+  },
+  {
+    "question": "Describe a difficult prioritization trade-off you made.",
+    "round": "Behavioral · Judgment",
+    "modelAnswer": "Name the constraints and options, the risk you accepted, how you communicated it, and the result. Explain what you would change with hindsight.",
+    "followUps": [{"question":"What did you explicitly defer?","answer":"Identify the deferred work and how you managed the risk or follow-up."}],
+    "redFlags": "Claiming every priority was delivered with no trade-offs."
+  },
+  {
+    "question": "Tell me about a time you changed your mind after seeing new evidence.",
+    "round": "Behavioral · Adaptability",
+    "modelAnswer": "Describe your original hypothesis, the new evidence, how you tested it, and the decision you changed. Show that updating a view is a strength.",
+    "followUps": [{"question":"What would have happened if you ignored the evidence?","answer":"Connect the change to customer, reliability, cost, or delivery impact."}],
+    "redFlags": "Claiming never to have been wrong."
+  },
+  {
+    "question": "Describe a project that did not meet its original goal.",
+    "round": "Behavioral · Accountability",
+    "modelAnswer": "State the intended outcome, what changed or failed, your own contribution, how you communicated, and the recovery or lesson.",
+    "followUps": [{"question":"What signal would you watch earlier next time?","answer":"Name a leading indicator, milestone, or risk check."}],
+    "redFlags": "Blaming external factors while avoiding personal accountability."
+  }
+]

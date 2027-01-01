@@ -1,7 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ModuleShell, { readStored, saveProgress, SearchInput, SegmentedTabs } from '../components/ModuleShell'
 import { Button, Progress } from '../components/Shared'
 import roadmapData from '../data/backendRoadmap.json'
+import gapCoverage from '../data/gapCoverage.json'
+import devopsCoverage from '../data/devopsCoverage'
+import behavioralQuestions from '../data/behavioralQuestions.json'
+import { extendRoadmapCurriculum } from '../utils/roadmapCurriculum'
 
 function escapeHtml(value = '') {
   return value
@@ -119,7 +123,7 @@ function markdownToHtml(markdown = '') {
   return html
 }
 
-const curriculum = roadmapData.phases
+const curriculum = extendRoadmapCurriculum(roadmapData.phases, gapCoverage, devopsCoverage, behavioralQuestions)
 
 function readProgress() {
   try { return readStored('devforge-roadmap-progress', {}) } catch { return {} }
@@ -172,7 +176,18 @@ function localEvaluate(answer, modelAnswer, question) {
   const depth = Math.min(1, wordCount / 35)
   const structure = /because|however|trade-?off|example|consider|first|then|failure|edge|risk|while/i.test(answer) ? 1 : 0.5
   const clarity = Math.min(1, wordCount / 24)
-  const correctness = Math.round((coverage * 0.4 + depth * 0.25 + structure * 0.25 + clarity * 0.1) * 100)
+  const tradeoff = /trade.?off|however|instead of|rather than|cost|benefit|consistency|latency/i.test(answer) ? 1 : 0
+  const failureHandling = /failure|fail|retry|timeout|edge case|rollback|duplicate|outage|recovery/i.test(answer) ? 1 : 0
+  const example = /for example|e\.g\.|such as|in production|for instance|\b\d+\b|```/i.test(answer) ? 1 : 0
+  const correctness = Math.round((
+    coverage * 0.25
+    + depth * 0.15
+    + structure * 0.15
+    + tradeoff * 0.15
+    + failureHandling * 0.15
+    + example * 0.1
+    + clarity * 0.05
+  ) * 100)
   const score = Math.max(0, Math.min(100, correctness))
   return {
     score,
@@ -180,14 +195,36 @@ function localEvaluate(answer, modelAnswer, question) {
       keywordCoverage: Math.round(coverage * 100),
       answerDepth: Math.round(depth * 100),
       structure: Math.round(structure * 100),
+      tradeoffs: Math.round(tradeoff * 100),
+      failureHandling: Math.round(failureHandling * 100),
+      examples: Math.round(example * 100),
       clarity: Math.round(clarity * 100),
     },
     explanation: score >= 80
-      ? 'Strong heuristic match: the answer contains relevant terms and has a useful structure. This is not a semantic AI review.'
+      ? 'Strong structured heuristic: relevant terms, trade-offs, examples, and failure reasoning are present. This is not a semantic correctness review.'
       : score >= 55
-        ? 'Partial heuristic match: add specific concepts from the lesson, a concrete example, and failure/edge-case reasoning. This score is not an AI judgment.'
-        : 'The local heuristic found limited overlap. Explain the concept, why it matters, how it works, and one backend example; use an AI provider for semantic evaluation.',
+        ? 'Partial structured heuristic: strengthen the mechanics, trade-offs, concrete example, and failure/edge-case reasoning. This score is not an AI judgment.'
+        : 'The offline rubric found limited evidence of depth. Explain how it works, why it matters, a concrete example, a trade-off, and one failure mode; it cannot judge semantic correctness.',
     missingTerms: terms.filter((term) => !normalizedAnswer.includes(term)).slice(0, 8),
+  }
+}
+
+function localEvaluateBehavioral(answer) {
+  const checks = [
+    ['Situation', /\b(when|during|while|context|project|incident|team|customer)\b/i],
+    ['Task', /\b(my role|i was responsible|i owned|goal|needed to|asked me|task was)\b/i],
+    ['Action', /\b(i (?:led|built|changed|decided|investigated|implemented|communicated|worked|designed|tested|coordinated|created|reviewed|proposed))\b/i],
+    ['Result', /\b(result|outcome|impact|improved|reduced|increased|delivered|so that|by \d+|from .+ to)\b/i],
+    ['Reflection', /\b(learned|lesson|next time|in hindsight|would change|since then)\b/i],
+  ]
+  const breakdown = Object.fromEntries(checks.map(([label, pattern]) => [label, pattern.test(answer) ? 100 : 0]))
+  const score = Math.round(Object.values(breakdown).reduce((total, value) => total + value, 0) / checks.length)
+  const missingTerms = checks.filter(([label]) => breakdown[label] === 0).map(([label]) => label)
+  return {
+    score,
+    breakdown,
+    explanation: 'Offline STAR structure check only. It checks for story components, not truth, impact quality, or semantic correctness.',
+    missingTerms,
   }
 }
 
@@ -210,6 +247,56 @@ function parseEvaluation(text) {
     explanation: typeof parsed.explanation === 'string' ? parsed.explanation : 'Evaluation completed.',
     missingTerms: Array.isArray(parsed.missingTerms) ? parsed.missingTerms : [],
   }
+}
+
+const selfReviewCriteria = [
+  'I can explain the concept and when to use it.',
+  'I can describe how it works or how I would implement it.',
+  'I stated a trade-off and why I chose an approach.',
+  'I covered a failure mode, edge case, or test.',
+]
+
+function TopicAssessment({ topic, onFinish }) {
+  const [answer, setAnswer] = useState('')
+  const [checked, setChecked] = useState([])
+  const [submitted, setSubmitted] = useState(false)
+  const section = topic.markdown.match(/(?:\*\*11\.\s*Practice problem\*\*|###\s*Practice problem|##\s*Practice problem)([\s\S]*?)(?=\n\*\*12\.|\n---|\n##\s|$)/i)?.[1] || ''
+  const task = section.match(/^\s*(?:[-*]\s+|\d+[.)]\s+)(.+)$/m)?.[1]
+  const prompt = task || `Explain ${topic.title}, when it is useful, and one important trade-off or failure mode.`
+
+  const toggleCriterion = (criterion) => {
+    setChecked((current) => current.includes(criterion)
+      ? current.filter((item) => item !== criterion)
+      : [...current, criterion])
+  }
+
+  const submit = () => {
+    if (answer.trim().length < 20 || submitted) return
+    const score = Math.round((checked.length / selfReviewCriteria.length) * 100)
+    setSubmitted(true)
+    onFinish({ question: prompt, answer, score, checked })
+  }
+
+  return (
+    <article className="assessment-card topic-self-assessment">
+      <p className="eyebrow">Explain-and-review assessment · {topic.title}</p>
+      <h3>{prompt}</h3>
+      <p>This is a self-review, not an automatic correctness score. Write your answer first, then check only the criteria you actually covered.</p>
+      <textarea value={answer} onChange={(event) => setAnswer(event.target.value)} rows={7} placeholder="Explain it as if answering an interviewer..." disabled={submitted} />
+      <fieldset className="self-review-checklist" disabled={submitted}>
+        <legend>Answer checklist</legend>
+        {selfReviewCriteria.map((criterion) => (
+          <label key={criterion}>
+            <input type="checkbox" checked={checked.includes(criterion)} onChange={() => toggleCriterion(criterion)} />
+            <span>{criterion}</span>
+          </label>
+        ))}
+      </fieldset>
+      {submitted
+        ? <p className="quiz-feedback" role="status">Self-review saved: {checked.length} of {selfReviewCriteria.length} criteria covered ({Math.round((checked.length / selfReviewCriteria.length) * 100)}%). Compare with the source lesson and try again later.</p>
+        : <Button variant="primary-button" disabled={answer.trim().length < 20} onClick={submit}>Save self-review</Button>}
+    </article>
+  )
 }
 
 function evaluationPrompt(answer, modelAnswer, question) {
@@ -266,12 +353,10 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
   const [activePhase, setActivePhase] = useState(Number(hashParts[1]) || 0)
   const [activeTopic, setActiveTopic] = useState(Number(hashParts[2]) || 0)
   const [progress, setProgress] = useState(readProgress)
-  const [quizIndex, setQuizIndex] = useState(0)
-  const [quizAnswers, setQuizAnswers] = useState({})
   const [attemptHistory, setAttemptHistory] = useState(() => readStored('devforge-roadmap-attempts', []))
   const [interviewIndex, setInterviewIndex] = useState(0)
   const [difficulty, setDifficulty] = useState('Beginner')
-  const [interviewSet, setInterviewSet] = useState('topic')
+  const [interviewSet, setInterviewSet] = useState(initialMode === 'interview' ? 'mock' : 'topic')
   const [followUpQuestions, setFollowUpQuestions] = useState([])
   const [interviewAnswer, setInterviewAnswer] = useState('')
   const [interviewResult, setInterviewResult] = useState(null)
@@ -287,6 +372,17 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
   const [apiKey, setApiKey] = useState('')
   const [aiStatus, setAiStatus] = useState('')
   const [aiError, setAiError] = useState('')
+  const [mockSeconds, setMockSeconds] = useState(120)
+  const [mockTimerRunning, setMockTimerRunning] = useState(false)
+
+  useEffect(() => {
+    if (!mockTimerRunning || mode !== 'interview' || mockSeconds <= 0) {
+      if (mockSeconds <= 0) setMockTimerRunning(false)
+      return undefined
+    }
+    const timer = window.setTimeout(() => setMockSeconds((seconds) => seconds - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [mockTimerRunning, mockSeconds, mode])
 
   const visiblePhases = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -304,12 +400,12 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
   const selectPhase = (phaseNumber) => {
     setActivePhase(phaseNumber)
     setActiveTopic(0)
-    setQuizIndex(0)
-    setQuizAnswers({})
     setInterviewIndex(0)
     setFollowUpQuestions([])
     setInterviewAnswer('')
     setInterviewResult(null)
+    setMockTimerRunning(false)
+    setMockSeconds(120)
     setAiError('')
     setAiStatus('')
     window.location.hash = `roadmap/${phaseNumber}/0`
@@ -324,73 +420,29 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
 
   const topicText = selectedTopic?.markdown || ''
   const modelAnswer = extractModelAnswer(topicText)
-  const quizQuestions = useMemo(() => {
-    if (!selectedTopic) return []
-    const title = selectedTopic.title
-    return [
-      {
-        prompt: `What is the main backend purpose of ${title}?`,
-        options: [
-          `To model, implement, and operate ${title} correctly in a backend system`,
-          'To replace all application code',
-          'To avoid requirements and testing',
-        ],
-        answer: 0,
-        explanation: `The source material explains ${title} as a backend engineering concept that should be applied based on requirements and trade-offs.`,
+  const saveSelfAssessment = ({ question, answer, score, checked }) => {
+    const attempt = {
+      id: crypto.randomUUID?.() || `${Date.now()}`,
+      type: 'self-review',
+      topicId: selectedTopic?.id || '',
+      topic: selectedTopic?.title || '',
+      difficulty: 'Self-review',
+      level: 'Explain and review',
+      question,
+      answer,
+      result: {
+        score,
+        breakdown: { selfReviewCriteria: score },
+        explanation: `${checked.length} of ${selfReviewCriteria.length} self-review criteria selected. This is not an automatic correctness score.`,
+        missingTerms: [],
       },
-      {
-        prompt: `In production, ${title} should be handled with which priority?`,
-        options: ['Only as a happy-path feature', 'Correctness, edge cases, observability, and failure behavior', 'Maximum complexity at all times'],
-        answer: 1,
-        explanation: 'Backend engineering requires explicit edge-case, failure, observability, and production considerations.',
-      },
-      {
-        prompt: `The best way to prepare for an interview question about ${title} is to:`,
-        options: ['Memorize a name without examples', 'Explain definition, internals, trade-offs, example, and common mistakes', 'Skip the practice problems'],
-        answer: 1,
-        explanation: 'A strong interview answer connects the concept to mechanics, practical use, trade-offs, and real failures.',
-      },
-    ]
-  }, [selectedTopic])
-
-  const answerQuiz = (optionIndex) => {
-    if (quizAnswers[quizIndex] !== undefined) return
-    const next = { ...quizAnswers, [quizIndex]: optionIndex }
-    setQuizAnswers(next)
-    if (Object.keys(next).length === quizQuestions.length) {
-      const score = quizQuestions.reduce((total, question, index) =>
-        total + (next[index] === question.answer ? 1 : 0), 0)
-      const attempt = {
-        id: crypto.randomUUID?.() || `${Date.now()}`,
-        type: 'quiz',
-        topicId: selectedTopic.id,
-        topic: selectedTopic.title,
-        difficulty: 'Topic',
-        level: 'Knowledge check',
-        question: `${quizQuestions.length}-question knowledge check`,
-        answer: `${Object.keys(next).length} answers`,
-        result: {
-          score: Math.round((score / quizQuestions.length) * 100),
-          breakdown: {
-            technicalAccuracy: Math.round((score / quizQuestions.length) * 100),
-            completeness: 100,
-            problemSolving: 75,
-            communication: 100,
-          },
-          explanation: `${score} of ${quizQuestions.length} questions answered correctly.`,
-          missingTerms: [],
-        },
-        createdAt: new Date().toISOString(),
-        aiUsed: false,
-      }
-      const attempts = [...attemptHistory, attempt]
-      setAttemptHistory(attempts)
-      localStorage.setItem('devforge-roadmap-attempts', JSON.stringify(attempts))
+      createdAt: new Date().toISOString(),
+      aiUsed: false,
     }
+    const attempts = [...attemptHistory, attempt]
+    setAttemptHistory(attempts)
+    localStorage.setItem('devforge-roadmap-attempts', JSON.stringify(attempts))
   }
-
-  const quizScore = quizQuestions.reduce((score, question, index) =>
-    score + (quizAnswers[index] === question.answer ? 1 : 0), 0)
 
   const interviewQuestions = useMemo(() => {
     if (interviewSet === 'rapid') {
@@ -413,6 +465,16 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
           redFlags: findInterviewReference(question)?.redFlags || '',
         }))
       )
+    }
+    if (interviewSet === 'behavioral') {
+      return behavioralQuestions.map((item) => ({
+        level: 'Behavioral',
+        question: item.question,
+        round: item.round,
+        modelAnswer: item.modelAnswer,
+        followUps: item.followUps,
+        redFlags: item.redFlags,
+      }))
     }
     const phaseToInterviewRound = { 1: '25.1', 2: '25.2', 4: '25.3', 6: '25.4', 10: '25.5', 11: '25.6' }
     const categoryPrefix = phaseToInterviewRound[phase?.number]
@@ -469,8 +531,12 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
     let evaluationSource
     try {
       if (aiSettings.provider === 'local-rubric') {
-        result = localEvaluate(interviewAnswer, answerModel, question.question)
-        evaluationSource = 'Built-in rubric (heuristic; not AI)'
+        result = question.level === 'Behavioral'
+          ? localEvaluateBehavioral(interviewAnswer)
+          : localEvaluate(interviewAnswer, answerModel, question.question)
+        evaluationSource = question.level === 'Behavioral'
+          ? 'STAR structure check (offline; not AI)'
+          : 'Built-in technical heuristic (not AI)'
       } else {
         result = await optionalAiEvaluate(interviewAnswer, answerModel, question.question, aiSettings, apiKey)
         evaluationSource = aiSettings.provider === 'ollama' ? `Ollama · ${aiSettings.model}` : `OpenAI-compatible · ${aiSettings.model}`
@@ -658,6 +724,7 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
                   ['react', 'React', 'Hooks, rendering, state, Next.js'],
                   ['angular', 'Angular', 'RxJS, change detection, forms, DI'],
                   ['aws', 'AWS', 'Compute, storage, networking, IAM'],
+                  ['devops', 'DevOps', 'Docker, CI/CD, releases, operations'],
                   ['node-advanced', 'Node Advanced', 'Streams, workers, memory, resilience'],
                 ].map(([id, title, detail]) => (
                   <button type="button" key={id} onClick={() => { window.location.hash = id }}>
@@ -722,40 +789,12 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
             {mode === 'assessment' && (
               <section className="roadmap-assessment">
                 <div className="roadmap-assessment-intro">
-                  <p className="eyebrow">Knowledge check</p>
+                  <p className="eyebrow">Explain-and-review</p>
                   <h2>{selectedTopic?.title}</h2>
-                  <p>Answer each question, review the explanation, and build topic proficiency.</p>
-                  <div className="quiz-progress"><span>Question {quizIndex + 1} of {quizQuestions.length}</span><b>{quizScore} correct</b></div>
-                  <Progress value={((Object.keys(quizAnswers).length) / quizQuestions.length) * 100} label="Quiz progress" />
+                  <p>Write an answer from memory, then compare it with the original lesson and score your coverage honestly.</p>
+                  <p className="evaluation-source">Self-review checklist · no trivial distractors · not an AI or correctness score</p>
                 </div>
-                {quizQuestions.length ? (
-                  <article className="assessment-card quiz-question-card">
-                    <h3>{quizQuestions[quizIndex].prompt}</h3>
-                    <div className="quiz-options">
-                      {quizQuestions[quizIndex].options.map((option, optionIndex) => {
-                        const selected = quizAnswers[quizIndex]
-                        const state = selected !== undefined
-                          ? optionIndex === quizQuestions[quizIndex].answer ? 'correct' : selected === optionIndex ? 'wrong' : ''
-                          : ''
-                        return (
-                          <button type="button" key={option} className={state} disabled={selected !== undefined} onClick={() => answerQuiz(optionIndex)}>
-                            {option}
-                          </button>
-                        )
-                      })}
-                    </div>
-                    {quizAnswers[quizIndex] !== undefined && (
-                      <p className={`quiz-feedback ${quizAnswers[quizIndex] === quizQuestions[quizIndex].answer ? 'correct-text' : 'wrong-text'}`}>
-                        {quizAnswers[quizIndex] === quizQuestions[quizIndex].answer ? '✓ Correct. ' : '× Not quite. '}
-                        {quizQuestions[quizIndex].explanation}
-                      </p>
-                    )}
-                    <div className="quiz-actions">
-                      <Button onClick={() => setQuizIndex((value) => Math.max(0, value - 1))}>← Previous</Button>
-                      <Button variant="primary-button" onClick={() => setQuizIndex((value) => Math.min(quizQuestions.length - 1, value + 1))}>Next →</Button>
-                    </div>
-                  </article>
-                ) : null}
+                {selectedTopic && <TopicAssessment key={selectedTopic.id} topic={selectedTopic} onFinish={saveSelfAssessment} />}
               </section>
             )}
 
@@ -779,6 +818,7 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
                     }}>
                       <option value="topic">Selected phase topic drills</option>
                       <option value="mock">Complete 6-round mock interview</option>
+                      <option value="behavioral">Behavioral STAR question bank (10)</option>
                       <option value="rapid">Rapid-fire self-test (65)</option>
                     </select>
                   </label>
@@ -853,6 +893,17 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
                   </div>
                   {sessionQuestions[interviewIndex] ? (
                     <>
+                  {(interviewSet === 'mock' || interviewSet === 'behavioral') && (
+                    <div className="mock-timer">
+                      <strong>{Math.floor(mockSeconds / 60)}:{String(mockSeconds % 60).padStart(2, '0')}</strong>
+                      <span>Speaking timer · structure your answer out loud</span>
+                      <Button onClick={() => { setMockSeconds(120); setMockTimerRunning(true) }}>Start 2 minutes</Button>
+                      <Button onClick={() => setMockTimerRunning(false)} disabled={!mockTimerRunning}>Pause</Button>
+                    </div>
+                  )}
+                  {sessionQuestions[interviewIndex]?.level === 'Behavioral' && (
+                    <p className="star-framework"><b>STAR:</b> Situation · Task · Action (your contribution) · Result · Reflection</p>
+                  )}
                   <Progress value={((interviewIndex + 1) / sessionQuestions.length) * 100} label="Interview session progress" />
                   <h3>{sessionQuestions[interviewIndex]?.question}</h3>
                   <textarea
@@ -873,6 +924,8 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
                       setInterviewIndex((value) => Math.min(sessionQuestions.length, value + 1))
                       setInterviewAnswer('')
                       setInterviewResult(null)
+                      setMockTimerRunning(false)
+                      setMockSeconds(120)
                       setAiError('')
                     }} disabled={interviewIndex >= sessionQuestions.length - 1 && !interviewResult}>
                       {interviewIndex >= sessionQuestions.length - 1 ? 'Finish session →' : 'Next question →'}
