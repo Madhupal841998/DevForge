@@ -115,6 +115,9 @@ function CodingModule() {
   const snippet = active?.[5]?.match(/Code:\s*([\s\S]*)$/)?.[1]?.trim()
   const approach = active?.[5]?.split(/Code:\s*/)[0]?.trim() || ''
   const pattern = approach.match(/Pattern:\s*([^.]+)/i)?.[1]
+  const referenceCode = active?.[2] === 'Parking Lot'
+    ? `class ParkingLot {\n  constructor(levels) { this.levels = levels }\n\n  park(vehicle) {\n    for (const level of this.levels) {\n      const spot = level.findSpot(vehicle.size)\n      if (spot) {\n        spot.assign(vehicle)\n        return { ticketId: crypto.randomUUID(), spot }\n      }\n    }\n    throw new Error('Parking lot is full')\n  }\n\n  leave(ticket) {\n    ticket.spot.release()\n    return calculateFee(ticket.entryTime, Date.now())\n  }\n}`
+    : null
 
   return (
     <ModuleShell
@@ -245,6 +248,7 @@ function CodingModule() {
                 <p>Think through the requirements, trade-offs, and approach before revealing the reference solution.</p>
                 <Button onClick={() => setShowSolution(!showSolution)}>{showSolution ? 'Hide solution' : 'Reveal solution'}</Button>
                 {showSolution && <p className="solution-copy">{active[5]}</p>}
+                {showSolution && referenceCode && <pre className="code-sample"><code>{referenceCode}</code></pre>}
               </div>
             )}
             {!runData && solved[active[2]] && <div className="insight"><b>Completed</b><p>This exercise is in your learning history.</p></div>}

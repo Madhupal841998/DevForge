@@ -24,7 +24,7 @@ function queryMatches(query, text) {
   return terms.length > 0 && terms.every((term) => normalizedText.includes(term))
 }
 
-export function searchContent(query, { roadmap, design, designCasework, gapCoverage, devopsCoverage, behavioralQuestions, mysql }) {
+export function searchContent(query, { roadmap, design, designCasework, gapCoverage, devopsCoverage, behavioralQuestions, mysql, coding }) {
   const needle = query.trim()
   if (needle.length < 2) return []
 
@@ -43,6 +43,26 @@ export function searchContent(query, { roadmap, design, designCasework, gapCover
       hash: track,
     }, `${title} ${terms.join(' ')} ${data ? stringsFrom(data).join(' ') : ''}`)
   })
+
+    const codingChallenges = coding ? [
+      ...(coding.D || []),
+      ...(coding.P || []),
+      ...(coding.L || []),
+      ...(coding.H || []),
+      ...(coding.Q || []),
+      ...(coding.T || []).flatMap((lesson) => lesson[2] || []),
+    ] : []
+    codingChallenges
+      .filter((item, index, all) => all.findIndex((candidate) => candidate[2] === item[2]) === index)
+      .forEach((item) => {
+        add({
+          type: 'Coding',
+          title: item[2],
+          detail: `${item[0]} · ${item[1]} challenge`,
+          view: 'coding',
+          hash: 'coding',
+        }, `${item[2]} ${item[3]} ${item[4]} ${item[5]} ${item[0]}`)
+      })
 
   rebalanceRoadmapPhases(roadmap?.phases || []).forEach((phase) => {
     phase.topics.forEach((topic, topicIndex) => {
@@ -115,5 +135,4 @@ export function searchContent(query, { roadmap, design, designCasework, gapCover
   const deduplicated = [...new Map(results.map((result) => [`${result.view}:${result.hash}:${result.title}`, result])).values()]
   return deduplicated
     .sort((left, right) => Number(right.title.toLowerCase().includes(needle.toLowerCase())) - Number(left.title.toLowerCase().includes(needle.toLowerCase())))
-    .slice(0, 12)
 }

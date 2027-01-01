@@ -30,7 +30,7 @@ function inlineMarkdown(value) {
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
 }
 
-function markdownToHtml(markdown = '') {
+function markdownToHtml(markdown = '', topicTitle = '') {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
   let html = ''
   let listType = null
@@ -38,6 +38,7 @@ function markdownToHtml(markdown = '') {
   let code = []
   let codeLanguage = ''
   let tableRows = []
+  let orderedStart = 1
 
   const closeList = () => {
     if (listType) {
@@ -92,6 +93,8 @@ function markdownToHtml(markdown = '') {
     if (heading) {
       closeList()
       const level = heading[1].length
+      const headingText = heading[2].replace(/\*/g, '').replace(/`/g, '').trim()
+      if (topicTitle && headingText.toLowerCase() === topicTitle.toLowerCase()) continue
       html += `<h${level}>${inlineMarkdown(heading[2])}</h${level}>`
       continue
     }
@@ -110,9 +113,16 @@ function markdownToHtml(markdown = '') {
       if (listType !== 'ol') {
         closeList()
         listType = 'ol'
-        html += '<ol>'
+        orderedStart = Number(ordered[1])
+        html += `<ol start="${orderedStart}">`
       }
       html += `<li>${inlineMarkdown(ordered[2])}</li>`
+      continue
+    }
+    const blockquote = line.match(/^>\s?(.*)$/)
+    if (blockquote) {
+      closeList()
+      html += `<blockquote>${inlineMarkdown(blockquote[1])}</blockquote>`
       continue
     }
     if (/^---+$/.test(line.trim())) {
@@ -345,6 +355,20 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
     const timer = window.setTimeout(() => setMockSeconds((seconds) => seconds - 1), 1000)
     return () => window.clearTimeout(timer)
   }, [mockTimerRunning, mockSeconds, mode])
+
+  useEffect(() => {
+    const syncTopicFromHash = () => {
+      const parts = window.location.hash.slice(1).split('/')
+      if (parts[0] !== 'roadmap') return
+      const phaseNumber = Number(parts[1])
+      const sourceIndex = Number(parts[2])
+      if (!Number.isFinite(phaseNumber)) return
+      setActivePhase(phaseNumber)
+      setActiveTopic(resolveRoadmapTopicIndex(curriculum, phaseNumber, Number.isFinite(sourceIndex) ? sourceIndex : 0))
+    }
+    window.addEventListener('hashchange', syncTopicFromHash)
+    return () => window.removeEventListener('hashchange', syncTopicFromHash)
+  }, [])
 
   const visiblePhases = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -718,11 +742,11 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
                 <article className="lesson-card large roadmap-lesson">
                   <div className="card-toolbar">
                     <span className="lesson-type">Phase {phase.number} · Topic {activeTopic + 1} of {phase.topics.length}</span>
-                    <span className="source-reference">Source: {selectedTopic.source}</span>
+                    <span className="source-reference">Phase reference</span>
                   </div>
                   <h2>{selectedTopic.title}</h2>
                   <Progress value={topicProgress === 'completed' ? 100 : topicProgress === 'in_progress' ? 50 : 0} label="Topic completion" />
-                  <div className="roadmap-markdown" dangerouslySetInnerHTML={{ __html: markdownToHtml(selectedTopic.markdown) }} />
+                  <div className="roadmap-markdown" dangerouslySetInnerHTML={{ __html: markdownToHtml(selectedTopic.markdown, selectedTopic.title) }} />
                   <div className="complete-row">
                     <span>{topicProgress === 'completed' ? 'Topic completed' : 'Mark progress for this topic'}</span>
                     <div className="roadmap-actions">
@@ -969,7 +993,7 @@ export default function RoadmapModule({ initialMode = 'roadmap' }) {
           <article className="panel">
             <p className="eyebrow">Weak concepts</p>
             {Object.keys(weakConcepts).length ? Object.entries(weakConcepts).map(([topic, count]) => (
-              <div className="weak-concept" key={topic}><b>{topic}</b><span>{count} attempts to revise</span></div>
+              <div className="weak-concept" key={topic}><b>{topic}</b><span>{count} {count === 1 ? 'attempt' : 'attempts'} to revise</span></div>
             )) : <p>Weak concepts will appear after low-scoring attempts.</p>}
           </article>
           <article className="panel history-list">

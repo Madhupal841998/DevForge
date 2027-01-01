@@ -14,7 +14,7 @@ const GapCoverageModule = lazy(() => import('./modules/GapCoverageModule'))
 
 const modules = [
   { id: 'roadmap', name: 'Roadmap', subtitle: '30-phase curriculum', icon: 'network', total: 30 },
-  { id: 'coding', name: 'Coding', subtitle: 'Daily challenges', icon: 'code', total: 816 },
+  { id: 'coding', name: 'Coding', subtitle: 'Daily challenges', icon: 'code', total: 744 },
   { id: 'mysql', name: 'MySQL', subtitle: 'Learn & practice', icon: 'database', total: 265 },
   { id: 'hld', name: 'HLD', subtitle: 'System design', icon: 'network', total: 44 },
   { id: 'lld', name: 'LLD', subtitle: 'Object design', icon: 'boxes', total: 15 },
@@ -102,7 +102,8 @@ function App() {
       import('./data/backendRoadmap.json'),
       import('./data/design.json'),
       import('./data/mysql.json'),
-    ]).then(([roadmapModule, designModule, mysqlModule]) => {
+      import('./data/coding.json'),
+    ]).then(([roadmapModule, designModule, mysqlModule, codingModule]) => {
       if (cancelled) return
       setGlobalResults(searchContent(needle, {
         roadmap: roadmapModule.default,
@@ -112,6 +113,7 @@ function App() {
         devopsCoverage,
         behavioralQuestions,
         mysql: mysqlModule.default,
+        coding: codingModule.default,
       }))
       setGlobalSearchState('ready')
     }).catch(() => {
@@ -122,8 +124,16 @@ function App() {
 
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   useEffect(() => {
+    const closeSearchOnEscape = (event) => {
+      if (event.key === 'Escape') setGlobalSearch('')
+    }
+    window.addEventListener('keydown', closeSearchOnEscape)
+    return () => window.removeEventListener('keydown', closeSearchOnEscape)
+  }, [])
+  useEffect(() => {
     const syncViewFromHash = () => {
       const nextView = viewFromHash()
+      setGlobalSearch('')
       if (nextView === 'interview-prep') {
         window.history.replaceState(null, '', '#dashboard')
         setView('dashboard')
@@ -175,7 +185,7 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-footer">
-          <div className="streak-mini"><Icon name="flame" size={17} /><strong>{streak}</strong><span>day streak</span></div>
+          <div className="streak-mini"><Icon name="flame" size={17} /><strong>{streak}</strong><span>{streak === 1 ? 'day' : 'days'} streak</span></div>
           <button className="icon-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme">
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
@@ -229,6 +239,7 @@ function GlobalSearch({ value, onChange, results, state, onNavigate }) {
         <div className="global-search-results" role="region" aria-label="Global search results">
           {state === 'loading' && <p role="status">Searching learning content…</p>}
           {state === 'error' && <p role="alert">Search could not load course content. Try again.</p>}
+          {state === 'ready' && results.length > 0 && <p className="global-search-count" role="status">{results.length} results</p>}
           {results.map((result) => (
             <button type="button" key={`${result.view}:${result.hash}:${result.title}`} onClick={() => onNavigate(result)}>
               <span>{result.type}</span><b>{result.title}</b><small>{result.detail}</small>
@@ -273,7 +284,7 @@ function Dashboard({ setView, progress, streak, theme, setTheme }) {
         </article>
         <article className="streak-card">
           <div className="streak-icon"><Icon name="flame" size={24} /></div>
-          <div><p className="eyebrow">Current streak</p><strong>{streak} days</strong><p>Keep a steady learning rhythm</p></div>
+          <div><p className="eyebrow">Current streak</p><strong>{streak} {streak === 1 ? 'day' : 'days'}</strong><p>Keep a steady learning rhythm</p></div>
         </article>
       </section>
 
@@ -309,7 +320,7 @@ function Dashboard({ setView, progress, streak, theme, setTheme }) {
         </Card>
         <Card>
           <div className="section-heading compact"><div><p className="eyebrow">Milestones</p><h2>Learning momentum</h2></div></div>
-          <div className="achievement-summary"><span><Icon name="flame" size={20} /></span><div><b>{streak}-day streak</b><small>Your practice history remains saved in this browser.</small></div></div>
+          <div className="achievement-summary"><span><Icon name="flame" size={20} /></span><div><b>{streak}-{streak === 1 ? 'day' : 'days'} streak</b><small>Your practice history remains saved in this browser.</small></div></div>
           <div className="badges-row">
             {badges.map((badge) => (
               <div className={`achievement ${badge.unlocked ? '' : 'muted-badge'}`} key={badge.title}>

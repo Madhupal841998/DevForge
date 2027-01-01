@@ -128,7 +128,7 @@ export default function GapCoverageModule({ track }) {
             <article className="lesson-card large roadmap-lesson gap-coverage-card">
               <div className="card-toolbar">
                 <span className="lesson-type">{track.replace('-', ' ')}</span>
-                <span>Updated 2026-12-25 · {percent}% track mastery</span>
+                <span>Updated 2027-01-01 · {percent}% track mastery</span>
               </div>
               <h2>{active.title}</h2>
               <Progress value={progress[`${track}:${active.id}`]?.status === 'completed' ? 100 : 0} label="Topic completion" />

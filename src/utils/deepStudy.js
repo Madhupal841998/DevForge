@@ -347,7 +347,7 @@ export function getDeepStudy(track, topic) {
     ['Recommended model', topic.answer],
     ['Common failure', topic.mistakes]
   ]
-  const walkthrough = guide?.walkthrough || `Use this lab as a worked example for “${topic.practice}”. Trace its input, the state or resource boundary, the observable result, and what cleanup or failure behavior is required. Then change one assumption from the prompt and explain which line or invariant must change. Run the example with both the normal case and the trap described above, and state what evidence would prove the corrected behavior.`
+  const walkthrough = guide?.walkthrough || `Worked scenario: ${topic.practice}\n\nStart with the normal path for “${topic.title}”: ${topic.summary} Then add the reported trap, “${topic.mistakes}”, and trace exactly where state, ownership, or time changes. The answer for the scenario should be: ${topic.answer}\n\nVerify the result with one happy-path test, one boundary/failure test, and one observable such as latency, error rate, trace propagation, state ownership, or resource cleanup. State explicitly what evidence would disprove the explanation.`
   const followUps = guide?.followUps || [
     [topic.practice, `A complete answer should connect the prompt to this rule: ${topic.answer}`],
     [`What breaks if this trap appears: ${topic.mistakes}`, `Explain the failure mechanism, the impact, and the smallest correction that preserves the intended behavior.`],

@@ -6,6 +6,7 @@ import designCasework from '../src/data/designCasework.js'
 import devopsCoverage from '../src/data/devopsCoverage.js'
 import trackCoverage from '../src/data/gapCoverage.json' with { type: 'json' }
 import { topicLab } from '../src/utils/gapLabs.js'
+import coding from '../src/data/coding.json' with { type: 'json' }
 
 const emptyRoadmap = { phases: [] }
 const emptyDesign = { hld: [], lld: [] }
@@ -33,6 +34,21 @@ test('global search matches framework aliases and course metadata', () => {
   assert.ok(search('SQL').some((result) => result.view === 'mysql'))
   assert.ok(search('DevOps').some((result) => result.view === 'devops'))
   assert.ok(search('elevator').some((result) => result.hash.includes('elevator-control')))
+})
+
+test('global search indexes coding challenges and does not rank unrelated challenges', () => {
+  const results = searchContent('Longest Substring', {
+    roadmap: emptyRoadmap,
+    design: emptyDesign,
+    designCasework: [],
+    gapCoverage: gaps,
+    devopsCoverage,
+    behavioralQuestions: [],
+    mysql: null,
+    coding,
+  })
+  assert.ok(results.some((result) => result.view === 'coding' && result.title === 'Longest Substring Without Repeats'))
+  assert.ok(!results.some((result) => result.view === 'coding' && result.title === 'Two Sum'))
 })
 
 test('global search returns no-match only for terms absent from every index', () => {
