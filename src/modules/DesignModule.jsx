@@ -579,6 +579,7 @@ function DesignModule({ initialType = 'hld' }) {
               <div className="gap-answer-block"><p className="eyebrow">Capacity estimate</p><p>{item.capacity}</p></div>
               <div className="gap-answer-block"><p className="eyebrow">API sketch</p><p>{item.api}</p></div>
               <div className="gap-answer-block"><p className="eyebrow">Data model / classes</p><p>{item.model}</p></div>
+              {item.schema && <div className="gap-lab"><p className="eyebrow">Relational schema and invariants</p><pre><code>{item.schema}</code></pre></div>}
               <div className="gap-lab">
                 <p className="eyebrow">Architecture / state diagram</p>
                 <pre><code>{item.diagram}</code></pre>

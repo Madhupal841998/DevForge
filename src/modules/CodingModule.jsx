@@ -113,6 +113,8 @@ function CodingModule() {
   }
 
   const snippet = active?.[5]?.match(/Code:\s*([\s\S]*)$/)?.[1]?.trim()
+  const approach = active?.[5]?.split(/Code:\s*/)[0]?.trim() || ''
+  const pattern = approach.match(/Pattern:\s*([^.]+)/i)?.[1]
 
   return (
     <ModuleShell
@@ -199,6 +201,34 @@ function CodingModule() {
                     <code key={index}>Input: {JSON.stringify(args)} <span>→</span> {JSON.stringify(expected)}</code>
                   ))}
                 </div>
+              </details>
+            )}
+            {runData && (
+              <details className="challenge-study">
+                <summary>Guided problem walkthrough</summary>
+                <section>
+                  <h3>1. State the contract</h3>
+                  <p>{active[3]}</p>
+                  <p>Identify valid input sizes, duplicates, ordering requirements, and what to return when no answer exists before choosing a data structure.</p>
+                </section>
+                <section>
+                  <h3>2. Work from a small example</h3>
+                  {runData[2]?.slice(0, 2).map(([args, expected], index) => (
+                    <p key={index}><b>Example {index + 1}:</b> Input {JSON.stringify(args)} should produce {JSON.stringify(expected)}. Trace how the candidate state changes after each item.</p>
+                  ))}
+                  <p><b>Guiding question:</b> {active[4]}</p>
+                </section>
+                <section>
+                  <h3>3. Choose and justify the approach</h3>
+                  {pattern && <p><b>Pattern:</b> {pattern}</p>}
+                  <p>{approach.replace(/^Pattern:\s*[^.]+\.\s*/i, '')}</p>
+                  <p>For each loop or recursive step, name what has already been processed and why discarding or retaining a candidate cannot lose a valid answer.</p>
+                </section>
+                <section>
+                  <h3>4. Verify cost and edge cases</h3>
+                  <p>Read the time/space bounds in the approach above and connect them to the operations used: loop iterations, sorting, hash lookups, recursion depth, and stored state.</p>
+                  <p>Run the supplied tests, then add a minimum-size input, a repeated-value or boundary case, and a case where no valid result exists when the contract allows it.</p>
+                </section>
               </details>
             )}
             {active[4] && (

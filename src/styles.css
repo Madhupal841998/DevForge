@@ -594,6 +594,11 @@ th { background: var(--surface-low); color: var(--on-surface-variant); font-size
 .case-deep-study section { display: grid; gap: 10px; }
 .case-deep-study h3 { margin: 0; }
 .case-deep-study > section > p { line-height: 1.7; }
+.challenge-study { display: grid; gap: 12px; margin: 14px 0; border: 1px solid var(--outline-variant); border-radius: 12px; background: var(--surface-high); padding: 14px; }
+.challenge-study > summary { color: var(--primary); cursor: pointer; font-weight: 800; }
+.challenge-study section { display: grid; gap: 6px; }
+.challenge-study h3 { margin: 4px 0; font-size: 15px; }
+.challenge-study p { line-height: 1.6; margin: 0; }
 .gap-cheatsheet { display: grid; gap: 12px; }
 .gap-cheatsheet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .gap-cheatsheet-card { border: 1px solid var(--outline-variant); border-radius: 14px; background: var(--surface-white); padding: 14px; }

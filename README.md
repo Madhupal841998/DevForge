@@ -38,9 +38,10 @@ DevForge is a browser-based learning platform for coding interview practice, SQL
 - **AWS / Node Advanced:** Review honest cloud and production-Node depth, trade-offs, and incident scenarios.
 - **DevOps:** Practice Linux, containers, CI/CD, deployment safety, observability, and recovery.
 - **System design casework:** Work through three HLD and four LLD cases with capacity estimates, architecture/state diagrams, APIs, models, code, failure modes, tests, decision walkthroughs, alternatives, and senior follow-ups. Assessments include a written design challenge.
+- **Coding walkthroughs:** Follow a guided contract → examples → approach → complexity and edge-case sequence alongside executable challenge tests.
 - **Mock:** Open timed interview practice directly from the main navigation.
 - **Cheat sheets and labs:** Use one-page memory guides, diagrams, and concrete code examples for every topic in React, Angular, AWS, DevOps, and Node Advanced.
-- **Deep study:** Expand topic lessons for execution mechanics, approach comparisons, worked examples, and follow-up questions. Focused senior guides cover React effects/memoization, Angular OnPush/change detection and RxJS flattening, VPC routing, IAM evaluation, Node scheduling/streams, and MySQL index plans.
+- **Deep study:** Expand topic lessons for execution mechanics, approach comparisons, worked examples, and answered follow-up questions. Focused senior guides cover React effects/memoization/hydration, Angular Subjects/CVA/change detection/RxJS flattening, VPC routing/IAM/tracing, DevOps canaries, Node scheduling/streams/Socket.IO scaling, and MySQL index plans/buffer-pool diagnostics.
 - **Global search and deep links:** Search across roadmap, framework, and design topics; open shareable hash-based topic locations.
 - **Assessments:** Write answers from memory and use transparent self-review checklists; design tracks include open-ended scenario challenges.
 - **Roadmap balance:** The 99 source fragments in Caching are grouped into 13 study units without dropping their lesson text; existing links and completion records continue to resolve.

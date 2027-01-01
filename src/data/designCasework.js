@@ -99,14 +99,83 @@ COMMIT;
     capacity: 'For 1,000 spots and 4 gates, allocation is a small write workload but a correctness-critical contention point. Keep a unique active assignment per spot; index free spots by floor and vehicle class. Sweep expired claims in batches instead of scanning all spots.',
     api: 'ParkingLot.park(vehicle, gateId); Ticket.close(exitGateId); PricingPolicy.quote(ticket, exitTime).',
     model: 'ParkingLot -> Floors -> Spots; Vehicle; Ticket; Gate; PricingPolicy; Payment; SpotAssignment.',
+    schema: `CREATE TABLE spots (
+  id BIGINT PRIMARY KEY,
+  floor_id BIGINT NOT NULL,
+  spot_class VARCHAR(24) NOT NULL,
+  state VARCHAR(16) NOT NULL,
+  version BIGINT NOT NULL DEFAULT 0,
+  INDEX free_spots (state, spot_class, floor_id, id)
+);
+CREATE TABLE tickets (
+  id BIGINT PRIMARY KEY,
+  spot_id BIGINT NOT NULL,
+  vehicle_id BIGINT NOT NULL,
+  state VARCHAR(16) NOT NULL,
+  entry_at DATETIME(6) NOT NULL,
+  exit_at DATETIME(6) NULL,
+  pricing_version VARCHAR(40) NOT NULL,
+  idempotency_key VARCHAR(100) NOT NULL UNIQUE,
+  active_spot_id BIGINT GENERATED ALWAYS AS (
+    CASE WHEN state = 'OPEN' THEN spot_id ELSE NULL END
+  ) STORED,
+  UNIQUE KEY one_open_ticket_per_spot (active_spot_id),
+  FOREIGN KEY (spot_id) REFERENCES spots(id),
+  INDEX open_tickets (state, entry_at)
+);
+CREATE TABLE payments (
+  id BIGINT PRIMARY KEY,
+  ticket_id BIGINT NOT NULL,
+  idempotency_key VARCHAR(100) NOT NULL UNIQUE,
+  amount DECIMAL(10,2) NOT NULL,
+  state VARCHAR(16) NOT NULL,
+  provider_reference VARCHAR(120) NULL,
+  FOREIGN KEY (ticket_id) REFERENCES tickets(id)
+);`,
     diagram: 'Entry gate -> allocator -> atomic spot claim -> ticket\nExit gate -> ticket/pricing strategy -> payment -> idempotent close -> release spot',
     flow: 'Gate requests compatible free spot -> allocation service atomically claims spot -> ticket issued -> exit computes quote -> payment -> release spot.',
     tradeoffs: 'Strategy pattern for pricing and spot selection; repository boundary for persistence. Database uniqueness/locking protects multiple gate processes.',
     failure: 'Payment failure keeps ticket open; duplicate exit is idempotent; abandoned claims expire; do not mark a spot free before payment/exit policy succeeds.',
-    code: 'type SpotClass = \"compact\" | \"standard\" | \"accessible\"\ninterface PricingPolicy { quote(ticket: Ticket, exitAt: Date): Money }\n\nasync function claimSpot(tx, vehicle, gateId) {\n  const spot = await tx.spots.findFirstFreeForUpdate(vehicle.requiredClass)\n  if (!spot) return null\n  await tx.spots.markOccupied(spot.id, gateId)\n  const ticket = await tx.tickets.create({ spotId: spot.id, vehicleId: vehicle.id })\n  return { spot, ticket }\n}\n\n// Lock/conditional update and ticket creation must share one transaction.',
+    code: `type SpotClass = \"compact\" | \"standard\" | \"accessible\"
+interface PricingPolicy { quote(ticket: Ticket, exitAt: Date): Money }
+
+async function park(tx, vehicle, requestKey) {
+  return tx.transaction(async (db) => {
+    const prior = await db.tickets.findByIdempotencyKey(requestKey)
+    if (prior) return prior
+
+    const spot = await db.spots.findCompatibleFreeForUpdate(
+      vehicle.requiredClass,
+      { skipLocked: true },
+    )
+    if (!spot) throw new LotFullError()
+
+    const claimed = await db.spots.claimIfFree(spot.id, spot.version)
+    if (!claimed) throw new SpotClaimConflict()
+    return db.tickets.create({
+      spotId: spot.id,
+      vehicleId: vehicle.id,
+      state: \"OPEN\",
+      pricingVersion: currentPricing.version,
+      idempotencyKey: requestKey,
+    })
+  })
+}
+
+async function beginExit(ticketId, exitKey, exitAt) {
+  const ticket = await repository.tickets.getOpen(ticketId)
+  const quote = pricing.forVersion(ticket.pricingVersion).quote(ticket, exitAt)
+  // Provider call is outside the DB transaction; reuse the same idempotency key.
+  const payment = await provider.charge(quote, { idempotencyKey: exitKey })
+  return repository.transaction(async (tx) => {
+    await tx.payments.recordOnce(ticketId, exitKey, quote, payment.reference)
+    await tx.tickets.closeIfOpen(ticketId, exitAt)
+    await tx.spots.releaseForClosedTicket(ticket.spotId, ticketId)
+  })
+}`,
     tests: 'Parallel entry for one spot, incompatible vehicle, lost ticket, duplicate exit, failed payment, and pricing boundary at midnight.',
     deepDive: {
-      walkthrough: 'The allocator must claim a compatible spot and create its ticket in one transaction. A candidate free spot can become occupied between selection and update, so use row locking or a conditional status update and retry another candidate on conflict. On exit, calculate a quote from the stored entry time and versioned pricing policy, collect payment idempotently, then close the ticket and release the assignment only when the chosen payment policy allows it.',
+      walkthrough: 'The allocator must claim a compatible spot and create its ticket in one transaction. A candidate free spot can become occupied between selection and update, so use row locking or a conditional status update and retry another candidate on conflict. On exit, calculate a quote from the stored entry time and pricing-policy version. Call the payment provider outside the DB transaction with a stable idempotency key, then conditionally close the ticket and release the spot in a transaction. If the provider response is ambiguous, reconcile by idempotency key before retrying; never free the spot while payment/ticket state is unresolved.',
       comparisons: [
         ['In-memory allocator lock', 'Fast in one process but does not protect multiple gates, replicas, restarts, or failover.'],
         ['Database conditional claim', 'Coordinates all gate processes and lets a uniqueness/transaction invariant prevent double assignment.'],

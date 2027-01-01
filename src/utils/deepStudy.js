@@ -1,6 +1,26 @@
 const guides = {
   'react:memo': {
     mechanics: [
+      'useMemo caches the return value of a pure calculation between renders while every dependency remains equal under Object.is. React calls the calculation during render on the first render and again when a dependency changes; it is not a background cache or an effect. Keep it free of side effects because rendering may be repeated, including extra development checks in Strict Mode.',
+      'Its main uses are reducing a measured expensive calculation or preserving object/array identity when that identity is an input to a memoized child or another dependency-sensitive API. If products and query are unchanged, a filtered/sorted result can be reused. If either changes, the calculation runs again. Mutating products in place can leave dependencies looking unchanged and cause a stale cached result, so update state immutably.',
+      'The dependency array is a correctness declaration, not a tuning knob. Include every reactive value read by the calculation; omitting one can return a result based on stale props/state. Adding useMemo around a trivial expression adds comparison and maintenance cost without useful savings. React may discard memoized values in some circumstances, so application correctness must not depend on the cache existing.',
+      'React Compiler can automatically memoize values and components in supported project configurations. Check whether it is enabled before manually adding useMemo everywhere. The reliable workflow is to profile the interaction, identify expensive repeated work, memoize that boundary, and compare render/CPU measurements.'
+    ],
+    comparison: [
+      ['useMemo', 'Caches a calculated value; the calculation runs during render when dependencies change.'],
+      ['useCallback', 'Caches a function identity; conceptually similar to useMemo(() => fn, deps), with a clearer function-specific API.'],
+      ['React.memo', 'Can skip a parent-driven child render when props compare equal; it does not cache a calculation inside the component.'],
+      ['Derived value without memo', 'Simplest and often best for cheap calculations; recomputes on render without adding dependency complexity.']
+    ],
+    walkthrough: 'For a product table, profile first and confirm filtering/sorting is a meaningful part of render cost. Compute visibleProducts with useMemo from products and query; include both in the dependency list and update products immutably. If sorting is O(n log n), memoization avoids repeating that work when only unrelated state such as an open help tooltip changes. Verify query edits and product updates recompute, while unrelated state changes reuse the result. If the dataset is small, remove the memo if measurement shows no benefit.',
+    followUps: [
+      ['Can useMemo guarantee that a value persists forever?', 'No. It is a performance optimization whose cached value may be discarded; correctness must follow from the calculation and state, not cache retention.'],
+      ['What is the risk of omitting a dependency?', 'The calculation can reuse a value derived from stale props or state. Include all reactive values and restructure code rather than suppressing dependency checks.'],
+      ['When would you avoid useMemo?', 'For cheap calculations without a measured identity-sensitive consumer; the cache and dependency complexity may cost more than recomputing.']
+    ]
+  },
+  'react:memo-component': {
+    mechanics: [
       'React.memo wraps a function component and can skip rendering it when its incoming props compare equal to the previous render. By default, the comparison is shallow per prop using Object.is: two objects with the same fields but different references are different, while the same object reference compares equal. It is a performance optimization, not a semantic guarantee that React will never render the component.',
       'A memoized child can still render because its own state changed, a context it reads changed, or React chose to render it. A parent render with a newly created object, array, callback, or JSX child often defeats the default comparison. Stabilize a prop only when profiling shows that the child work matters: useMemo for a costly stable value and useCallback for a callback whose identity is part of the boundary. Do not freeze application state merely to preserve a reference.',
       'Memoization works best when the component boundary has stable, minimal props and expensive child work. If the component is cheap, the shallow comparison can cost as much as rendering. Custom comparators must compare every prop that affects output or behavior; ignoring a callback change can preserve a stale closure. React Compiler can automatically optimize many components in supported configurations, so check project setup before adding manual memoization broadly.',
@@ -57,6 +77,125 @@ const guides = {
       ['Does a public subnet make every resource inside it internet-accessible?', 'No. A route to an IGW is only one part; the resource needs public addressing and permissive-enough security controls, and the service must listen on that path.'],
       ['What fails if private subnets in two AZs share one NAT Gateway?', 'The NAT becomes a single-AZ egress dependency and cross-AZ traffic can add cost/latency; per-AZ NAT improves failure isolation at additional fixed cost.'],
       ['When can a VPC endpoint replace NAT?', 'When the workload only needs supported AWS services reachable through that endpoint; arbitrary public internet destinations still need an egress design.']
+    ]
+  },
+  'angular:subject-types': {
+    mechanics: [
+      'Subject is both an Observer and an Observable: code can call next/error/complete, while multiple subscribers receive the same future notifications. It has no current value for a late subscriber. BehaviorSubject requires an initial value and synchronously emits its current value to each new subscriber before later notifications. ReplaySubject stores a configured number or time window of notifications and replays them to later subscribers; without a bound it can retain unbounded data.',
+      'These are multicast coordination primitives, not automatically safe application stores. Keep a writable Subject private and expose asObservable() so consumers cannot inject values or terminate the stream. Model durable current state with a value that has a clear owner; use a Subject for events such as refreshRequested or toastDismissed, where replaying an old event to a new consumer would be incorrect.',
+      'All Subject variants are terminal: error or complete ends the stream, and later next calls are ignored. BehaviorSubject can replay its last value to a late subscriber while active; after termination, terminal notification semantics apply. Unsubscribe consumers when their lifetime ends, and avoid using shareReplay or ReplaySubject without deciding who owns cache lifetime and reset behavior.',
+      'A toast is an event: a subscriber should see only toasts emitted while it is subscribed, not a stale toast after navigating back. Authentication state is different: a new navigation guard needs the current signed-in state immediately, so a state stream with a well-defined initial/loading state is appropriate. Distinguish an initial “unknown/loading” state from “logged out” instead of using null ambiguously.'
+    ],
+    comparison: [
+      ['Subject', 'Multicast future events only; late subscribers get no earlier values.'],
+      ['BehaviorSubject', 'Requires an initial value and immediately emits the latest state to each new subscriber.'],
+      ['ReplaySubject', 'Replays a configured history/window; useful only when late consumers need history and retention is bounded.'],
+      ['Observable from a service', 'A read-only API can expose a Subject-backed stream without granting callers mutation or completion access.']
+    ],
+    walkthrough: 'Keep a private Subject<void> for refresh clicks and expose refresh$ asObservable(); subscribers need an event, not an initial “refresh happened” value. For session state, prefer a typed stream such as { kind: \"loading\" | \"signedIn\" | \"signedOut\" } so new consumers immediately receive the current state without conflating unknown and logged-out. Test late subscription, teardown, repeated emissions, and ensure feature code cannot call next or complete.',
+    followUps: [
+      ['Why is BehaviorSubject a poor default for a toast event?', 'A late subscriber receives the old current toast and may display an event that already happened; a Subject models future-only events.'],
+      ['How can an unbounded ReplaySubject cause a leak?', 'It retains emitted values for future subscribers; use a finite buffer/window and define when the subject is released.'],
+      ['Why expose asObservable()?', 'It narrows the public API so consumers can subscribe but cannot next, error, or complete the producer.']
+    ]
+  },
+  'angular:cva': {
+    mechanics: [
+      'ControlValueAccessor is the bridge between Angular Forms and a custom UI control. The form model is the source of programmatic values and disabled state; the component reports user-originated value changes and touch interaction back through callbacks supplied by the forms API. The custom control should not create a second competing form model.',
+      'writeValue(value) is called by the form to render a model-to-view update. It must update internal display state without calling the registered onChange callback, or a programmatic write echoes back as if the user changed the value. registerOnChange(fn) stores the callback for user edits; registerOnTouched(fn) stores the callback used when the control is blurred or otherwise considered touched. setDisabledState synchronizes disabled behavior and accessibility state.',
+      'The control’s template must reflect value, disabled, focus, and validation state. Use NG_VALUE_ACCESSOR with forwardRef when providing the component as a multi provider. If the component is composite, decide which DOM interaction marks it touched and ensure keyboard controls work. Do not emit duplicate onChange calls for one user action.',
+      'A rating control is a useful example: the form writes a numeric value into the component; clicking or keyboard-selecting a star invokes onChange once; blur invokes onTouched; disabling the parent form disables all star buttons. Required/min/max validation remains owned by the Angular FormControl unless the component deliberately implements a separate validator contract.'
+    ],
+    comparison: [
+      ['writeValue', 'Model → view. Render the incoming value; do not call onChange.'],
+      ['registered onChange', 'View → model. Invoke only after a genuine user value change.'],
+      ['registered onTouched', 'Report interaction/blur so the form can update touched state; it is not a value callback.'],
+      ['setDisabledState', 'Synchronize disabled state from the form and prevent user interaction.']
+    ],
+    walkthrough: 'For a rating control, initialize value to null and disabled to false. Store the callbacks supplied by registerOnChange and registerOnTouched. writeValue updates the selected stars only. A pointer or keyboard selection updates the view and calls onChange(value) once; blur calls onTouched(); setDisabledState disables every button and exposes aria-disabled. Verify a form.reset() updates the display without emitting a new user value, and that disabled controls cannot be changed by mouse or keyboard.',
+    followUps: [
+      ['Why must writeValue not invoke onChange?', 'It is a model-to-view write. Echoing it back reports a programmatic form update as a user edit and can create loops or incorrect dirty state.'],
+      ['When should a CVA invoke onTouched?', 'When the user has interacted and the control loses focus or reaches the component’s defined touched boundary, not on every value write.'],
+      ['What is the difference between CVA and Validator?', 'CVA synchronizes value/touched/disabled state; Validator contributes validity errors. A custom component may implement both, but they are separate contracts.']
+    ]
+  },
+  'react:hydration': {
+    mechanics: [
+      'Server rendering sends HTML produced from the server’s React tree. Hydration attaches client event handling and reconciles that existing markup rather than treating it as an empty mount. The server output and the client’s first render must describe compatible trees: element structure, text, attributes, and generated IDs must agree where React expects to hydrate.',
+      'Mismatches commonly come from values that differ by environment or time: Date.now(), random IDs, locale/time-zone formatting, browser-only storage, window size, or data fetched differently on server and client. Do not read browser-only state during the first client render if the server could not read the same value. Render a deterministic initial state, then update after hydration in an effect, or pass the same serialized data to both renders.',
+      'useId provides IDs that remain consistent across server and client when the component tree is consistent; it is not a list key and multiple independent roots need coordinated identifier prefixes. For external stores, use the framework-supported server snapshot so the initial client snapshot matches the HTML. Suppressing a hydration warning hides evidence and does not repair different application state.',
+      'Streaming and selective hydration can make different parts of a page interactive at different times. Keep boundaries and server/client data contracts explicit, avoid event-time assumptions before a boundary hydrates, and test the production server-rendered output—not only client-side development rendering.'
+    ],
+    comparison: [
+      ['Hydration', 'Attaches behavior to server-produced markup; requires a compatible initial client tree.'],
+      ['Client-only mount', 'Builds the DOM on the client from scratch; avoids server/client markup matching but delays content and may hurt first paint/SEO.'],
+      ['Deterministic initial value + effect update', 'Keeps server and first client output aligned, then introduces browser-only state after hydration.'],
+      ['Suppressing a warning', 'Changes diagnostics, not the underlying mismatch or potentially incorrect DOM/state.']
+    ],
+    walkthrough: 'A server-rendered clock should not call new Date() independently during server render and first client render; those timestamps can differ. Pass a server-generated initial timestamp as data, render that exact value during hydration, then update the live clock in an effect. For IDs, use useId rather than Math.random(). Test server output against the first client render in the target locale/time zone and ensure no browser globals are accessed during module evaluation or render.',
+    followUps: [
+      ['Why does moving a window read into useEffect fix some mismatches?', 'The initial server/client tree stays deterministic; the browser-specific value is applied only after hydration.'],
+      ['Is useId a replacement for list keys?', 'No. useId creates stable accessibility/relationship IDs; list keys must identify item identity among siblings.'],
+      ['Why not suppressHydrationWarning globally?', 'It masks a mismatch that can leave the DOM inconsistent with React state and make debugging harder; fix the differing initial data/tree.']
+    ]
+  },
+  'aws:xray': {
+    mechanics: [
+      'Distributed tracing follows one logical request across services using a trace identifier and parent-child segments. A service creates a segment for its work and subsegments for downstream calls; parent relationships and timestamps let the trace view attribute latency and errors to a hop. Trace context must be propagated across HTTP, messaging, and asynchronous boundaries, otherwise the service map shows disconnected traces.',
+      'Instrumentation is only useful when it measures the intended boundary. Record downstream calls, relevant fault/error state, and bounded annotations that support filtering. Do not put credentials, tokens, full request bodies, or unbounded user identifiers into annotations or metadata. Logs should include a correlation identifier so an operator can jump from a trace to sanitized service logs.',
+      'Sampling controls cost and volume. Head-based sampling decides early and may miss rare failures; choose rules that retain enough representative traffic and ensure error/slow traces can be investigated with metrics and logs even when no trace was sampled. Traces complement, rather than replace, service-level metrics and structured logs.',
+      'For API → service → RDS/S3, instrument the inbound request and outbound calls, preserve trace context through the SDK/framework, and compare segment durations. A long database subsegment with a short application segment points toward query/pool/DB latency; a gap between services may indicate queue wait, missing instrumentation, or context propagation failure.'
+    ],
+    comparison: [
+      ['Trace', 'One request’s causal path across service boundaries; useful for locating latency and error contribution.'],
+      ['Metric', 'Aggregated numeric signal across many requests; supports alerting and trend detection.'],
+      ['Structured log', 'Detailed event context for a service decision or failure; correlate with trace/request IDs.'],
+      ['Sampling', 'Controls which traces are retained; it is not a guarantee that every failure has a trace.']
+    ],
+    walkthrough: 'Instrument an API handler, its database query, and an S3 call. Confirm the incoming trace context is accepted, child spans are attached to the same trace, errors and latency are recorded, and a request ID appears in sanitized logs. Inject a slow DB response and verify the DB span accounts for the delay. Then remove propagation at a test boundary and confirm the resulting disconnected trace is visible as an instrumentation defect.',
+    followUps: [
+      ['Why are metrics still needed if traces exist?', 'Sampling may omit requests, and traces are request-level detail; metrics provide complete aggregated signals for alerting and capacity trends.'],
+      ['What should not be attached to a trace?', 'Secrets, access tokens, sensitive personal data, and high-cardinality or unbounded identifiers that create privacy and cost risks.'],
+      ['What does a missing downstream span indicate?', 'The call may be uninstrumented, context may not be propagated, or sampling/async boundaries may break correlation; check each boundary.']
+    ]
+  },
+  'devops:canary': {
+    mechanics: [
+      'A canary release sends a small, controlled share of production traffic to a new artifact while the stable version continues serving the rest. The cohort can be selected by percentage, tenant, region, or other routing key. The key safety property is that the rollout has explicit observation windows and stop/advance criteria—not merely that traffic was shifted gradually.',
+      'Choose a few guardrail signals tied to user impact and known failure modes: error rate, p95/p99 latency, saturation, and a critical business outcome. Compare canary and control cohorts over enough requests and time to avoid reacting to noise; low-volume services may need a longer window or synthetic checks. Set an automatic abort threshold and define who can override it.',
+      'A canary only isolates risk if versions can coexist. APIs, database schemas, queue messages, caches, and session formats must remain backward/forward compatible during the rollout. Use expand-migrate-contract schema changes and versioned event contracts; otherwise the old version can fail on data written by the canary, or vice versa.',
+      'On regression, stop traffic increase, route new requests back to stable, drain canary work safely, and verify recovery from metrics. Rollback may not undo data already written, so define a repair or roll-forward plan. Keep artifact identity immutable and record exactly which revision received each cohort.'
+    ],
+    comparison: [
+      ['Canary', 'Small cohort exposed first; supports direct control comparison and gradual abort, but needs reliable routing and enough sample volume.'],
+      ['Blue-green', 'Switches traffic between complete environments; fast cutover/rollback, but duplicate capacity and data compatibility are required.'],
+      ['Rolling deployment', 'Replaces instances progressively; simple infrastructure pattern, but old/new versions coexist and cohort comparison may be less direct.']
+    ],
+    walkthrough: 'Deploy one immutable artifact to a 5% cohort and keep 95% on stable. Compare canary and control 5xx rate and p95 latency over a defined minimum request count/window; also run a checkout synthetic and observe DB saturation. Advance to 25% only if both service and business guardrails pass. If errors exceed the abort threshold, freeze promotion, route traffic back to stable, verify recovery, and inspect whether canary-written data remains compatible before declaring rollback complete.',
+    followUps: [
+      ['Why can a 5% canary be inconclusive?', 'It may see too few requests or miss a region/tenant-specific defect; define minimum sample size and representative cohort coverage.'],
+      ['What makes database changes canary-safe?', 'Use backward-compatible expand-migrate-contract steps so old and new application versions can operate during overlap and rollback.'],
+      ['What should trigger an automatic abort?', 'Predefined statistically meaningful regressions in user-impact guardrails such as errors, latency, or critical business success—not arbitrary host-level noise alone.']
+    ]
+  },
+  'node-advanced:socketio-scale': {
+    mechanics: [
+      'A Socket.IO connection is owned by one Node process. In a multi-process deployment, a Redis adapter (or another compatible adapter) distributes room broadcasts and socket events between processes; it does not make the application’s business state durable, nor does it by itself move a live socket between nodes.',
+      'If HTTP long-polling is enabled, one logical Socket.IO session can issue multiple HTTP requests, so a load balancer generally needs sticky routing to keep them on the process that owns the session. WebSocket-only transport avoids the repeated polling-request affinity requirement after upgrade, but changes compatibility and fallback behavior; it is not a substitute for shared event fan-out between nodes.',
+      'Reconnection creates a new network session and may land on a different process. Treat rooms as ephemeral routing membership: authenticate the reconnect, authorize room membership again, rebuild it from durable application state, and let clients recover missed business events using a cursor/version or snapshot. Connection-state recovery can reduce gaps for supported configurations, but it has bounded retention and adapter/version limitations; do not treat it as durable replay.',
+      'At scale, bound connections and outbound queues, apply backpressure or drop/coalesce replaceable updates, rate-limit client events, and monitor connection count, reconnect rate, fan-out latency, adapter health, and event-loop lag. Pub/sub fan-out to every node can become expensive for large broadcasts, so partition rooms or use a broker/topology suited to measured audience patterns.'
+    ],
+    comparison: [
+      ['Sticky sessions', 'Keep polling requests for one session on its owning process; do not share room broadcasts or durable state.'],
+      ['Redis adapter', 'Cross-process room/event fan-out; not a durable event log and not a replacement for reconstructing application state.'],
+      ['WebSocket-only', 'Removes repeated polling affinity after upgrade but sacrifices polling fallback and still needs cross-node broadcast.'],
+      ['Durable event log / cursor replay', 'Allows a reconnecting client to catch up from a persisted position; adds retention, authorization, and replay design.']
+    ],
+    walkthrough: 'Run two Socket.IO nodes behind a load balancer with the Redis adapter. Join a user to a room only after authentication and authorization; publish from node A and verify a client connected to node B receives the room event. Disconnect the client, publish a durable business update, then reconnect and fetch changes after its last acknowledged sequence before restoring room membership. Test node loss, Redis outage, duplicate reconnects, and a slow consumer without assuming the adapter retains every missed message.',
+    followUps: [
+      ['Do sticky sessions solve cross-node room broadcasts?', 'No. They keep polling requests on the owning node; a shared adapter or equivalent is needed for events published by other nodes.'],
+      ['Does the Redis adapter guarantee delivery after a client disconnects?', 'No. Pub/sub fan-out is not a durable replay log; persist important events or provide snapshot/cursor catch-up.'],
+      ['What must reconnect do besides reopening a socket?', 'Reauthenticate, reauthorize subscriptions, restore room membership, and reconcile missed state using a version or event cursor.']
     ]
   },
   'react:effect-lifecycle': {

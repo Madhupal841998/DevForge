@@ -479,20 +479,28 @@ function MySQLModule() {
                 <div className="reference-content mysql-reference" onClick={onLessonClick} dangerouslySetInnerHTML={{ __html: sanitizeMarkup(currentLesson.b) }} />
                 {mysqlDeepDives[currentLesson.t] && (
                   <details className="mysql-deep-study">
-                    <summary>Deep study: composite indexes and plan analysis</summary>
+                    <summary>{currentLesson.t.includes('Buffer pool') ? 'Deep study: cache behavior and memory diagnostics' : 'Deep study: composite indexes and plan analysis'}</summary>
                     <section>
-                      <h3>How the index serves the query</h3>
+                      <h3>{currentLesson.t.includes('Buffer pool') ? 'How InnoDB caches pages' : 'How the index serves the query'}</h3>
                       {mysqlDeepDives[currentLesson.t].mechanics.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
                     </section>
-                    <section>
-                      <h3>Worked query</h3>
-                      <pre><code>{mysqlDeepDives[currentLesson.t].query}</code></pre>
-                      <p>Add this candidate index, then compare the plan before and after:</p>
-                      <pre><code>{mysqlDeepDives[currentLesson.t].index}</code></pre>
-                      <h4>Representative EXPLAIN output</h4>
-                      <pre><code>{mysqlDeepDives[currentLesson.t].explain}</code></pre>
-                      <p>{mysqlDeepDives[currentLesson.t].explainNotes}</p>
-                    </section>
+                    {mysqlDeepDives[currentLesson.t].query ? (
+                      <section>
+                        <h3>Worked query</h3>
+                        <pre><code>{mysqlDeepDives[currentLesson.t].query}</code></pre>
+                        <p>Add this candidate index, then compare the plan before and after:</p>
+                        <pre><code>{mysqlDeepDives[currentLesson.t].index}</code></pre>
+                        <h4>Representative EXPLAIN output</h4>
+                        <pre><code>{mysqlDeepDives[currentLesson.t].explain}</code></pre>
+                        <p>{mysqlDeepDives[currentLesson.t].explainNotes}</p>
+                      </section>
+                    ) : (
+                      <section>
+                        <h3>Collect counters</h3>
+                        <pre><code>{mysqlDeepDives[currentLesson.t].diagnostics}</code></pre>
+                        <p>{mysqlDeepDives[currentLesson.t].walkthrough}</p>
+                      </section>
+                    )}
                     <section>
                       <h3>Read the plan, not just the key name</h3>
                       <div className="gap-deep-comparisons">

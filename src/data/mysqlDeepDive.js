@@ -35,6 +35,35 @@ Extra: Using where; Using index`,
   ]
 }
 
+const bufferPool = {
+  mechanics: [
+    'InnoDB stores table and index pages in the buffer pool, its main memory cache. A logical read first looks for the page in memory; a miss requires a physical read from storage. This is why a query can be slow even when its plan looks reasonable: the working set may not fit in memory, pages may be evicted, or storage latency may dominate.',
+    'The buffer pool uses an LRU-style list with a midpoint insertion strategy. Newly read pages are not always promoted as highly valuable as repeatedly used pages, which helps reduce one-time scans evicting the frequently used working set. Dirty pages are modified in memory and later flushed; checkpoints and background flushing balance recovery requirements with write throughput. Increasing pool size does not directly fix slow queries, lock waits, poor indexes, or CPU saturation.',
+    'Size the pool against the effective working set and total memory budget, not a universal percent of host RAM. Account for the operating system, other processes/containers, per-connection buffers, temporary tables, replication, and peak concurrency. On dedicated database hosts the pool can consume a large share; in containers or shared hosts preserve headroom to avoid OS swapping or OOM kills.',
+    'Status counters are cumulative since startup/reset, so take deltas over a representative interval. A rough logical-read hit ratio is 1 - delta Innodb_buffer_pool_reads / delta Innodb_buffer_pool_read_requests. For example, 1,200 physical reads over 10,000,000 logical requests is about 99.988%; that ratio alone is not a service-level success criterion. Inspect latency, physical reads, working-set churn, dirty-page pressure, and storage saturation together.'
+  ],
+  diagnostics: `SHOW GLOBAL STATUS LIKE 'Innodb_buffer_pool_reads';
+SHOW GLOBAL STATUS LIKE 'Innodb_buffer_pool_read_requests';
+SHOW GLOBAL STATUS LIKE 'Innodb_buffer_pool_pages_data';
+SHOW GLOBAL STATUS LIKE 'Innodb_buffer_pool_pages_dirty';
+SHOW VARIABLES LIKE 'innodb_buffer_pool_size';
+SHOW VARIABLES LIKE 'innodb_buffer_pool_instances';`,
+  comparison: [
+    ['Buffer pool read requests', 'Logical page requests served by InnoDB; sample counter deltas, not the lifetime total.'],
+    ['Buffer pool reads', 'Pages that had to be read from storage; compare deltas over the same workload window.'],
+    ['Dirty pages', 'Modified cached pages awaiting flush; sustained growth can signal write/flush pressure, not simply insufficient cache size.'],
+    ['Per-connection buffers', 'Some memory is allocated per active operation/connection; multiplying generous settings by peak concurrency can exhaust RAM.']
+  ],
+  walkthrough: 'Measure a representative peak window before tuning and record query latency, physical read rate, buffer-pool counters, dirty pages, disk latency, and memory pressure. If reads from storage and query latency rise together after a working-set increase while CPU and query plans remain healthy, estimate the hot data/index footprint and available host headroom. Increase innodb_buffer_pool_size conservatively, restart/apply according to the supported MySQL version and deployment, warm the workload, and compare the same metrics. If latency stays high with few physical reads, investigate plans, locks, CPU, and concurrency instead.',
+  followUps: [
+    ['Why is a 99.9% hit ratio not proof the buffer pool is correctly sized?', 'A small number of misses can still be concentrated on latency-critical queries, and the ratio can hide an unsuitable workload window or physical storage bottleneck. Correlate with latency and read rates.'],
+    ['What does a growing dirty-page count suggest?', 'Pages are being modified faster than they are flushed or checkpointed; inspect write workload, flushing, storage capacity/latency, and checkpoint pressure before increasing cache size.'],
+    ['Why not allocate nearly all RAM to the buffer pool?', 'The OS, connection work, temporary operations, agents, and other services need memory; swapping or OOM can destabilize the database more than cache misses.'],
+    ['What is the right way to compare status counters?', 'Capture before/after values over the same representative interval and compute deltas; counters are cumulative and may reset on restart.']
+  ]
+}
+
 export default {
-  '54. Indexes and EXPLAIN': indexesAndExplain
+  '54. Indexes and EXPLAIN': indexesAndExplain,
+  '58. Buffer pool and memory tuning': bufferPool
 }
