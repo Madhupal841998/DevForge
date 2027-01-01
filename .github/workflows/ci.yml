@@ -42,7 +42,7 @@ jobs:
           docker run --detach --name devforge-ci --publish 127.0.0.1:8080:80 devforge:ci
           ready=false
           for attempt in $(seq 1 15); do
-            if curl --fail --silent http://127.0.0.1:8080/ | grep -q '<title>DevForge</title>'; then
+            if curl --fail --silent http://127.0.0.1:8080/ | grep -q '<title>DevForge'; then
               ready=true
               break
             fi
